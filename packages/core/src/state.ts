@@ -54,7 +54,14 @@ export function createConsentStore(
       p: config.cookiePolicyVersion,
       t: Math.floor(Date.now() / 1000),
     })}; Max-Age=${config.consentMaxAgeDays * 86400}; Path=/; SameSite=Lax${secure}`;
-    for (const cb of [...subs]) cb(get(), action, method);
+    for (const cb of [...subs])
+      try {
+        cb(get(), action, method);
+      } catch (e) {
+        console.error(
+          `[oknod] a "change" listener threw: ${e}; fix the listener, other listeners still ran.`,
+        );
+      }
   };
   const all = (v: boolean): Choices =>
     Object.fromEntries(names.map((k) => [k, v]));

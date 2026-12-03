@@ -1,4 +1,8 @@
-import { normalizeConfig, type OknodConfig } from "./config.ts";
+import {
+  type NormalizedConfig,
+  normalizeConfig,
+  type OknodConfig,
+} from "./config.ts";
 import { activateScripts, deleteCookies, onCategory } from "./gate.ts";
 import { gcmUpdate } from "./gcm.ts";
 import { type ConsentPayload, createSender } from "./sender.ts";
@@ -13,6 +17,7 @@ export * from "./gate.ts";
 export * from "./gcm.ts";
 export type { ConsentPayload } from "./sender.ts";
 export type { ConsentStatus } from "./state.ts";
+export * from "./token.ts";
 
 export interface Oknod {
   getConsent(): Record<string, boolean>;
@@ -24,9 +29,22 @@ export interface Oknod {
   on(categoryOrChange: string, cb: (...a: any[]) => void): () => void;
   openPreferences(): void;
   identify(): Promise<void>;
+  readonly config: NormalizedConfig;
 }
 
 export function init(input: OknodConfig): Oknod {
+  const g = globalThis as { __oknod?: Oknod };
+  if (g.__oknod) {
+    console.warn(
+      "[oknod] init() was called again: the first instance is reused; call init() once at app start.",
+    );
+    return g.__oknod;
+  }
+  g.__oknod = create(input);
+  return g.__oknod;
+}
+
+function create(input: OknodConfig): Oknod {
   const config = normalizeConfig(input);
   const store = createConsentStore(config);
   const sender = createSender(config.endpoint);
@@ -67,6 +85,7 @@ export function init(input: OknodConfig): Oknod {
     } else void sender.send(payload);
   });
   return {
+    config,
     getConsent: store.get,
     status: store.status,
     acceptAll: (m = "api") => store.acceptAll(m),

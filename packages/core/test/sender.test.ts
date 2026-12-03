@@ -52,6 +52,42 @@ test("proof is dropped after 3 failed attempts with one warning", async () => {
   expect(warn).toHaveBeenCalledTimes(1);
 });
 
+test("429 is queued like a 5xx, 400 is dropped", async () => {
+  await createSender("/api", res(429)).send(p);
+  expect(queue().length).toBe(1);
+  sessionStorage.clear();
+  await createSender("/api", res(400)).send(p);
+  expect(queue()).toEqual([]);
+});
+
+test("enqueue starts at attempts 0, so 3 real tries remain", async () => {
+  createSender("/api", res(500)).enqueue(p);
+  expect(queue()).toEqual([{ p, attempts: 0 }]);
+  const s = createSender("/api", res(500));
+  await s.flush();
+  await s.flush();
+  expect(queue()[0].attempts).toBe(2);
+  await s.flush();
+  expect(queue()).toEqual([]);
+});
+
+test("enqueue posts directly when sessionStorage.setItem throws", () => {
+  const f = mock(res(200));
+  const real = Object.getOwnPropertyDescriptor(globalThis, "sessionStorage");
+  Object.defineProperty(globalThis, "sessionStorage", {
+    configurable: true,
+    value: {
+      getItem: () => null,
+      setItem: () => {
+        throw new Error("full");
+      },
+    },
+  });
+  createSender("/api", f as unknown as typeof fetch).enqueue(p);
+  if (real) Object.defineProperty(globalThis, "sessionStorage", real);
+  expect(f).toHaveBeenCalledTimes(1);
+});
+
 test("no endpoint: no fetch call", async () => {
   const f = mock(res(200));
   const s = createSender(undefined, f as unknown as typeof fetch);

@@ -22,10 +22,13 @@ const load = (): Item[] => {
     return [];
   }
 };
-const save = (q: Item[]) => {
+const save = (q: Item[]): boolean => {
   try {
     sessionStorage.setItem(KEY, JSON.stringify(q));
-  } catch {}
+    return true;
+  } catch {
+    return false;
+  }
 };
 
 export function createSender(
@@ -42,8 +45,11 @@ export function createSender(
         headers: { "content-type": "application/json" },
         body: JSON.stringify(p),
       });
-      if (r.status >= 500) return false;
-      if (!r.ok) console.warn(`oknod: proof rejected (${r.status}), dropped`);
+      if (r.status >= 500 || r.status === 429) return false;
+      if (!r.ok)
+        console.warn(
+          `[oknod] proof rejected (${r.status}) and dropped: check the endpoint and the payload.`,
+        );
       return true;
     } catch {
       return false;
@@ -54,7 +60,7 @@ export function createSender(
       if (endpoint && !(await post(p))) save([...load(), { p, attempts: 1 }]);
     },
     enqueue(p: ConsentPayload): void {
-      if (endpoint) save([...load(), { p, attempts: 1 }]);
+      if (endpoint && !save([...load(), { p, attempts: 0 }])) void post(p);
     },
     async flush(): Promise<void> {
       if (!endpoint) return;
@@ -63,7 +69,9 @@ export function createSender(
       for (const it of snap) {
         if (await post(it.p)) continue;
         if (++it.attempts >= 3)
-          console.warn("oknod: proof dropped after 3 failed attempts");
+          console.warn(
+            "[oknod] proof dropped after 3 failed attempts: check that the endpoint is reachable.",
+          );
         else left.push(it);
       }
       // keep proofs queued by a concurrent send(); assumes the queue only grows during a flush

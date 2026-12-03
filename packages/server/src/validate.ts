@@ -1,3 +1,4 @@
+import { type AcceptanceToken, encodeAcceptanceToken } from "@oknod/core";
 import { unb64 } from "./keys.ts";
 
 export class OknodBadRequest extends Error {
@@ -10,21 +11,9 @@ export class OknodMethodNotAllowed extends Error {
   override name = "OknodMethodNotAllowed";
 }
 
-export type Method = "checkbox" | "implicit_continue";
-export interface AcceptanceToken {
-  d: [string, string][];
-  m: Method;
-  l?: string;
-}
-
-const toB64url = (s: string) =>
-  btoa(String.fromCharCode(...new TextEncoder().encode(s)))
-    .replaceAll("+", "-")
-    .replaceAll("/", "_")
-    .replace(/=+$/, "");
-
-export const encodeAcceptanceToken = (t: AcceptanceToken): string =>
-  toB64url(JSON.stringify(t));
+export type Method = AcceptanceToken["m"];
+export type { AcceptanceToken };
+export { encodeAcceptanceToken };
 
 export function decodeToken(token: string): AcceptanceToken {
   try {

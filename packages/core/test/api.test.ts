@@ -21,7 +21,9 @@ const base = {
 let fetchMock: ReturnType<typeof mock>;
 let info: ReturnType<typeof spyOn>;
 const realFetch = globalThis.fetch;
+const reset = () => delete (globalThis as { __oknod?: unknown }).__oknod;
 beforeEach(() => {
+  reset();
   document.body.innerHTML = "";
   for (const c of document.cookie.split(";"))
     document.cookie = `${c.split("=")[0]?.trim()}=; Max-Age=0; Path=/`;
@@ -66,6 +68,7 @@ test("withdrawal deletes cookies; reload only if reloadOnWithdraw", async () => 
   await Bun.sleep(5); // happy-dom: Max-Age=0 is not yet expired within the same ms
   expect(document.cookie).not.toContain("_ga_X");
   expect(reload).not.toHaveBeenCalled();
+  reset();
   const o2 = init({ ...base, reloadOnWithdraw: true });
   o2.acceptAll();
   o2.rejectAll();
@@ -122,6 +125,7 @@ test("identify posts with credentials and never throws", async () => {
 
 test("reject after a policy change still deletes tracker cookies", async () => {
   init(base).acceptAll();
+  reset();
   const o = init({ ...base, cookiePolicyVersion: "2" }); // old consent is outdated: all false
   expect(o.status()).toBe("unknown");
   document.cookie = "_ga_X=1; Path=/";
@@ -152,6 +156,7 @@ test("returning visitor: valid consent cookie activates scripts and updates gtag
   document.body.innerHTML = `<script type="text/plain" data-oknod="analytics">window.__a=2</script>`;
   const gtag = mock(() => {});
   w.gtag = gtag;
+  reset();
   init(base);
   expect(w.__a).toBe(2);
   expect(gtag).toHaveBeenCalledWith(
@@ -200,4 +205,26 @@ test("init sends the expected payload; method is carried through", async () => {
     policyVersion: "1",
     locale: "en",
   });
+});
+
+test("init is idempotent: same instance, one warning, one proof sent", async () => {
+  const warn = spyOn(console, "warn").mockImplementation(() => {});
+  fetchMock = mock(async () => new Response("", { status: 200 }));
+  globalThis.fetch = fetchMock as unknown as typeof fetch;
+  const a = init(base);
+  const b = init(base);
+  expect(b).toBe(a);
+  expect(warn).toHaveBeenCalledTimes(1);
+  expect(String(warn.mock.calls[0]?.[0])).toStartWith("[oknod] ");
+  b.acceptAll();
+  await Promise.resolve();
+  const posts = fetchMock.mock.calls.filter((c) =>
+    String(c[0]).endsWith("/consent"),
+  );
+  expect(posts.length).toBe(1);
+  warn.mockRestore();
+});
+
+test("oknod.config is the normalized config", () => {
+  expect(init(base).config.categories.necessary?.required).toBe(true);
 });

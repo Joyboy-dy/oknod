@@ -1,5 +1,5 @@
 import "./dom.ts";
-import { beforeEach, expect, test } from "bun:test";
+import { beforeEach, expect, spyOn, test } from "bun:test";
 import { normalizeConfig } from "../src/config.ts";
 import { decodeConsent, encodeConsent } from "../src/cookie.ts";
 import { createConsentStore } from "../src/state.ts";
@@ -78,4 +78,20 @@ test("anonymous id kept across decisions and reused from stale cookie", () => {
   expect(decodeConsent(raw())?.id).toBe(id);
   put({ ...base, p: "old", t: nowS() });
   expect(createConsentStore(config).anonymousId()).toBe("id1");
+});
+
+test("a throwing change listener does not stop the next one nor set()", () => {
+  const err = spyOn(console, "error").mockImplementation(() => {});
+  const s = createConsentStore(config);
+  let called = 0;
+  s.on("change", () => {
+    throw new Error("boom");
+  });
+  s.on("change", () => {
+    called++;
+  });
+  expect(() => s.acceptAll()).not.toThrow();
+  expect(called).toBe(1);
+  expect(String(err.mock.calls[0]?.[0])).toStartWith("[oknod] ");
+  err.mockRestore();
 });
