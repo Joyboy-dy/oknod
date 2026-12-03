@@ -101,13 +101,27 @@ test("CGU checked + optional newsletter unchecked: exactly one token, the CGU on
     `<oknod-policy-acceptance documents="terms"></oknod-policy-acceptance><oknod-policy-acceptance documents="newsletter" optional></oknod-policy-acceptance>`,
   );
   expect(box(f, 1).required).toBe(false);
-  expect(f.textContent).toContain("(facultatif)");
+  // the optional marker sits before the label's final punctuation
+  expect(f.querySelectorAll("label")[1]?.textContent).toBe(
+    "J'accepte les newsletter (facultatif).",
+  );
   check(box(f, 0));
   const all = tokens(f);
   expect(all.length).toBe(1);
   expect(decode(all[0] as string).d).toEqual([["terms", "3"]]);
   check(box(f, 1));
   expect(tokens(f).length).toBe(2);
+});
+
+test("optional marker goes at the end of a label without final punctuation", () => {
+  resetOknod();
+  defineWidgets(
+    init({ ...cfg, locale: "en", texts: { acceptDocs: "Send me the {docs}" } }),
+  );
+  const f = form(
+    `<oknod-policy-acceptance documents="newsletter" optional></oknod-policy-acceptance>`,
+  );
+  expect(f.textContent).toBe("Send me the newsletter (optional)");
 });
 
 test("implicit: text with links, token always set with implicit_continue", () => {

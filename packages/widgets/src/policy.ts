@@ -135,11 +135,18 @@ class OknodPolicy extends Base {
       l: c.locale,
     });
     const optional = this.hasAttribute("optional");
+    // "(optional)" goes before the final punctuation: "I accept the newsletter (optional)."
+    const label = optional
+      ? text("acceptDocs").replace(
+          /[.!?…]?$/,
+          (end) => ` ${esc(t(c, "optional"))}${end}`,
+        )
+      : text("acceptDocs");
     const hidden = `<input type="hidden" name="oknod_acceptance" value="${implicit ? this.#token : ""}">`;
     this.innerHTML = `<div class="ok-root ok-policy">${
       implicit
         ? `<p class="ok-policy-text">${text("implicitPrefix")}</p>`
-        : `<label class="ok-policy-label"><input type="checkbox" class="ok-policy-check"${optional ? "" : " required"}${keep ? " checked" : ""}><span>${text("acceptDocs")}${optional ? ` ${esc(t(c, "optional"))}` : ""}</span></label>`
+        : `<label class="ok-policy-label"><input type="checkbox" class="ok-policy-check"${optional ? "" : " required"}${keep ? " checked" : ""}><span>${label}</span></label>`
     }${hidden}</div>`;
     applyTheme(this.querySelector(".ok-root") as HTMLElement, resolveTheme());
     this.#sync();

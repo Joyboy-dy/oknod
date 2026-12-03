@@ -76,15 +76,15 @@ defineWidgets(oknod);
 
 ## Elements
 
-| Element                     | Attribute   | Values                                                                                                 | Default                                |
-| --------------------------- | ----------- | ------------------------------------------------------------------------------------------------------ | -------------------------------------- |
-| `<oknod-banner>`            | `variant`   | `banner` (A, a bar), `corner` (B, a card), `modal` (C, a dialog)                                       | `config.widget.variant`, then `banner` |
-|                             | `position`  | `bottom` or `top` for `banner`; `config.widget.position`, else `bottom` (bar) or `bottom-left` (card) |
-| `<oknod-preferences>`       | none        | Opens on `oknod.openPreferences()` (banner "Customize", trigger, your own link)                        |                                        |
-| `<oknod-trigger>`           | `position`  | `bottom-left`, `bottom-right`                                                                          | `bottom-left`                          |
-| `<oknod-policy-acceptance>` | `documents` | Comma-separated ids declared in `config.documents`, e.g. `terms,privacy`                               | required                               |
-|                             | `mode`      | `checkbox` (a required box) or `implicit` ("By continuing, you accept…")                               | `checkbox`                             |
-|                             | `optional`  | Boolean attribute: the box is not `required`                                                           | absent                                 |
+| Element                     | Attribute   | Values                                                                          | Default                                                               |
+| --------------------------- | ----------- | ------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| `<oknod-banner>`            | `variant`   | `banner` (A, a bar), `corner` (B, a card), `modal` (C, a dialog)                | `config.widget.variant`, then `banner`                                |
+|                             | `position`  | `bottom` or `top` for `banner`; `bottom-left` or `bottom-right` for `corner`    | `config.widget.position`, else `bottom` (bar) or `bottom-left` (card) |
+| `<oknod-preferences>`       | none        | Opens on `oknod.openPreferences()` (banner "Customize", trigger, your own link) |                                                                       |
+| `<oknod-trigger>`           | `position`  | `bottom-left`, `bottom-right`                                                   | `bottom-left`                                                         |
+| `<oknod-policy-acceptance>` | `documents` | Comma-separated ids declared in `config.documents`, e.g. `terms,privacy`        | required                                                              |
+|                             | `mode`      | `checkbox` (a required box) or `implicit` ("By continuing, you accept…")        | `checkbox`                                                            |
+|                             | `optional`  | Boolean attribute: the box is not `required`                                    | absent                                                                |
 
 The banner removes its content once the visitor chooses. The trigger appears after a choice and reopens the preferences.
 
