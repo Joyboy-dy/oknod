@@ -53,7 +53,7 @@ test("acceptAll writes the cookie, activates scripts and updates gtag even if fe
   );
 });
 
-test("withdrawal deletes cookies; reload only if reloadOnWithdraw", () => {
+test("withdrawal deletes cookies; reload only if reloadOnWithdraw", async () => {
   const reload = mock(() => {});
   Object.defineProperty(window.location, "reload", {
     value: reload,
@@ -63,6 +63,7 @@ test("withdrawal deletes cookies; reload only if reloadOnWithdraw", () => {
   o.acceptAll();
   document.cookie = "_ga_X=1; Path=/";
   o.rejectAll();
+  await Bun.sleep(5); // happy-dom: Max-Age=0 is not yet expired within the same ms
   expect(document.cookie).not.toContain("_ga_X");
   expect(reload).not.toHaveBeenCalled();
   const o2 = init({ ...base, reloadOnWithdraw: true });
@@ -142,9 +143,9 @@ test("init sends the expected payload; method is carried through", async () => {
   const f = mock(async () => new Response("", { status: 200 }));
   globalThis.fetch = f as unknown as typeof fetch;
   init({ ...base, locale: "en" }).acceptAll("banner");
-  const call = f.mock.calls.find((c) =>
-    String(c[0]).endsWith("/consent"),
-  ) as unknown as [string, RequestInit];
+  const call = (f.mock.calls as unknown as [string, RequestInit][]).find((c) =>
+    c[0].endsWith("/consent"),
+  ) as [string, RequestInit];
   const body = JSON.parse(String(call[1].body));
   const id = document.cookie.match(/oknod=([^;]+)/)?.[1] ?? "";
   expect(JSON.parse(atob(id)).id).toBe(body.anonymousId);
