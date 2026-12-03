@@ -20,3 +20,14 @@ export interface Proof {
 }
 
 export type UnsignedProof = Omit<Proof, "keyId" | "signature">;
+
+/** Append-only proof store: no update, no delete. */
+export interface OknodStorage {
+  insert(proof: Proof): Promise<void>;
+  /** Newest first; `limit` defaults to 100. */
+  list(q: {
+    subjectId: string;
+    documentId?: string;
+    limit?: number;
+  }): Promise<Proof[]>;
+}
