@@ -1,5 +1,5 @@
 import type { NormalizedConfig, Oknod } from "@oknod/core";
-import { esc, openModal, safeUrl } from "./dom.ts";
+import { esc, live, openModal, safeUrl } from "./dom.ts";
 import { ICONS } from "./icons.ts";
 import { definePolicy } from "./policy.ts";
 import { definePreferences } from "./preferences.ts";
@@ -38,7 +38,7 @@ class OknodBanner extends Base {
   }
 
   connectedCallback() {
-    const o = bound;
+    const o = live(bound);
     if (o?.status() !== "unknown" || this.#off) return;
     this.#o = o;
     const c = o.config;
@@ -49,8 +49,8 @@ class OknodBanner extends Base {
         "[oknod] privacyPolicyUrl is missing or not a safe URL: set an http(s) or relative URL so the banner can link to your privacy policy.",
       );
     }
-    const variant = this.getAttribute("variant");
-    const pos = this.getAttribute("position");
+    const variant = this.getAttribute("variant") ?? c.widget?.variant;
+    const pos = this.getAttribute("position") ?? c.widget?.position;
     const x = (k: TextKey, v?: Record<string, string>) => esc(t(c, k, v));
     const link = url ? `<a href="${esc(url)}">${x("policyLink")}</a>` : "";
     const id = `ok-t${++uid}`;
@@ -88,7 +88,7 @@ class OknodBanner extends Base {
     this.innerHTML = html;
     const root = this.firstElementChild as HTMLElement;
     applyTheme(root, resolveTheme());
-    this.#off = o.on("change", () => this.remove());
+    this.#off = o.on("change", () => this.#clear());
     if (variant === "modal") this.#openDialog(root as HTMLDialogElement, o);
   }
 
@@ -97,9 +97,16 @@ class OknodBanner extends Base {
       // Escape on a preferences dialog stacked over C must not refuse here.
       if (document.querySelector("oknod-preferences dialog[open]")) return;
       o.rejectAll("banner");
-      this.remove();
+      this.#clear();
     });
     d.querySelector("button")?.focus();
+  }
+
+  // Emptied, not removed: a framework that owns the node must still be able to unmount it.
+  #clear() {
+    this.#off?.();
+    this.#off = undefined;
+    this.replaceChildren();
   }
 
   disconnectedCallback() {
@@ -110,6 +117,7 @@ class OknodBanner extends Base {
 
 export function defineWidgets(oknod: Oknod): void {
   bound = oknod;
+  injectStyles();
   definePreferences(oknod);
   defineTrigger(oknod);
   definePolicy(oknod);

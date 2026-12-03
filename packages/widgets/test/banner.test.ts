@@ -184,12 +184,13 @@ test("missing privacyPolicyUrl: no link and one warning", () => {
   );
 });
 
-test("banner removes itself after a change from elsewhere and unsubscribes", () => {
+test("banner empties itself after a change from elsewhere and unsubscribes", () => {
   const o = mount();
   const el = banner();
   o.set({ analytics: true });
   expect(document.querySelector("oknod-banner")?.children.length ?? 0).toBe(0);
-  expect(el.isConnected).toBe(false);
+  expect(el.isConnected).toBe(true);
+  expect(el.children.length).toBe(0);
 });
 
 test("mountWidgets: idle fallback, defaults from config.widget, defineWidgets once", () => {
@@ -261,4 +262,11 @@ test("category name and description are escaped in C", () => {
   );
   expect(banner().querySelector("img, script")).toBeNull();
   expect(banner().textContent).toContain("<img src=x onerror=1>");
+});
+
+test("a bare <oknod-banner> falls back to config.widget variant", () => {
+  const o = init({ ...cfg, widget: { variant: "modal" } });
+  defineWidgets(o);
+  document.body.appendChild(document.createElement("oknod-banner"));
+  expect(banner().querySelector("dialog")).not.toBeNull();
 });

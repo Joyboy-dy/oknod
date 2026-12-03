@@ -1,5 +1,5 @@
 import type { Oknod } from "@oknod/core";
-import { esc } from "./dom.ts";
+import { esc, live } from "./dom.ts";
 import { ICONS } from "./icons.ts";
 import { t } from "./texts.ts";
 import { applyTheme, resolveTheme } from "./theme.ts";
@@ -22,9 +22,10 @@ class OknodTrigger extends Base {
   }
 
   connectedCallback() {
-    if (!bound || this.#off) return;
-    this.#o = bound;
-    this.#off = bound.on("change", () => this.#render());
+    const o = live(bound);
+    if (!o || this.#off) return;
+    this.#o = o;
+    this.#off = o.on("change", () => this.#render());
     this.#render();
   }
 

@@ -1,3 +1,9 @@
+import type { Oknod } from "@oknod/core";
+
+// The page-wide instance wins over the one bound at define time (duplicate module copies, replaced instance).
+export const live = (bound?: Oknod): Oknod | undefined =>
+  (globalThis as { __oknod?: Oknod }).__oknod ?? bound;
+
 export const esc = (s: string) =>
   s.replace(
     /[&<>"']/g,

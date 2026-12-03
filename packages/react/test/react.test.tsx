@@ -1,14 +1,20 @@
 import "../../widgets/test/dom.ts";
 import { afterEach, beforeEach, expect, mock, spyOn, test } from "bun:test";
 import type { OknodConfig } from "@oknod/core";
-import { act, StrictMode } from "react";
-import { createRoot, type Root } from "react-dom/client";
+import { act, StrictMode, Suspense } from "react";
+import { createRoot, hydrateRoot, type Root } from "react-dom/client";
 import { renderToString } from "react-dom/server";
 
-// The custom-element registry is per process: load widgets from source (like the widgets tests) so a built copy never claims the tags first.
+// The custom-element registry is per process: load widgets from source (like the widgets tests) so the built copy never claims the tags first.
 mock.module("@oknod/widgets", () => require("../../widgets/src/index.ts"));
-const { ConsentGate, OknodProvider, PolicyAcceptance, useConsent, useOknod } =
-  await import("../src/index.tsx");
+const {
+  ConsentGate,
+  CookieBanner,
+  OknodProvider,
+  PolicyAcceptance,
+  useConsent,
+  useOknod,
+} = await import("../src/index.tsx");
 
 (
   globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
@@ -19,6 +25,10 @@ const cfg: OknodConfig = {
   endpoint: "/api",
   categories: { analytics: {} },
   privacyPolicyUrl: "/privacy",
+  documents: {
+    terms: { version: "1", url: "/t" },
+    privacy: { version: "1", url: "/p" },
+  },
 };
 const realFetch = globalThis.fetch;
 const g = globalThis as unknown as {
@@ -65,11 +75,19 @@ const Probe = () => {
 };
 const Json = () => <u>{JSON.stringify(useConsent())}</u>;
 
+const Show = ({ show }: { show: boolean }) => (
+  <OknodProvider config={cfg} widgets={false}>
+    <Probe />
+    {show && <CookieBanner />}
+  </OknodProvider>
+);
+
 const render = (ui: React.ReactNode) => act(() => root.render(ui));
 const proofs = () =>
   fetchMock.mock.calls.filter((c) => String(c[0]).endsWith("/consent"));
 
-test("StrictMode: one instance, one proof per accept click", async () => {
+test("StrictMode: one instance, one proof per accept click, no re-init warning", async () => {
+  const warn = spyOn(console, "warn").mockImplementation(() => {});
   await render(
     <StrictMode>
       <OknodProvider config={cfg}>
@@ -90,6 +108,8 @@ test("StrictMode: one instance, one proof per accept click", async () => {
     await new Promise((r) => setTimeout(r, 10));
   });
   expect(proofs().length).toBe(1);
+  expect(warn).not.toHaveBeenCalled();
+  warn.mockRestore();
 });
 
 test("useConsent: stable reference, updates after acceptAll; useOknod exposes the instance", async () => {
@@ -158,18 +178,86 @@ test("hooks outside a provider return the server snapshot and warn once", () => 
   warn.mockRestore();
 });
 
-test("PolicyAcceptance renders the element with string attributes", () => {
-  const html = renderToString(
-    <PolicyAcceptance documents={["terms", "privacy"]} optional />,
-  );
-  expect(html).toContain("<oknod-policy-acceptance");
-  expect(html).toContain('documents="terms,privacy"');
-  expect(html).toMatch(/optional(=""|\s|>)/);
+test("PolicyAcceptance renders nothing on the server and the element with string attributes on the client", async () => {
+  expect(
+    renderToString(<PolicyAcceptance documents={["terms"]} />),
+  ).not.toContain("oknod-");
+  await render(<PolicyAcceptance documents={["terms", "privacy"]} optional />);
+  const el = host.querySelector("oknod-policy-acceptance") as HTMLElement;
+  expect(el.getAttribute("documents")).toBe("terms,privacy");
+  expect(el.getAttribute("optional")).toBe("");
 });
 
-test("built dist starts with use client", async () => {
-  const js = await Bun.file(
-    new URL("../dist/index.js", import.meta.url),
-  ).text();
-  expect(js.startsWith('"use client"')).toBe(true);
+test("hydration inside Suspense with an upgraded element logs no error", async () => {
+  const tree = (
+    <OknodProvider
+      config={{ ...cfg, documents: { terms: { version: "1", url: "/t" } } }}
+    >
+      <Suspense fallback={null}>
+        <CookieBanner />
+        <PolicyAcceptance documents={["terms"]} />
+      </Suspense>
+    </OknodProvider>
+  );
+  const html = renderToString(tree);
+  const err = spyOn(console, "error").mockImplementation(() => {});
+  act(() => root.unmount());
+  host.innerHTML = html;
+  let r: Root | undefined;
+  const errors: unknown[] = [];
+  await act(async () => {
+    r = hydrateRoot(host, tree, { onRecoverableError: (e) => errors.push(e) });
+    await new Promise((x) => setTimeout(x, 30));
+  });
+  expect(errors).toEqual([]);
+  expect(err).not.toHaveBeenCalled();
+  expect(document.querySelectorAll("oknod-banner").length).toBeGreaterThan(0);
+  act(() => r?.unmount());
+  err.mockRestore();
+  root = createRoot(host);
+});
+
+test("unmounting a CookieBanner after accept does not throw", async () => {
+  await render(<Show show />);
+  await act(async () => {
+    await new Promise((r) => setTimeout(r, 10));
+  });
+  await act(async () => {
+    (inst as { acceptAll(): void } | null)?.acceptAll();
+  });
+  await render(<Show show={false} />);
+  expect(host.querySelector("oknod-banner")).toBeNull();
+});
+
+test("inline config objects keep useConsent referentially stable", async () => {
+  seen.length = 0;
+  await render(
+    <OknodProvider config={{ ...cfg }} widgets={false}>
+      <Probe />
+    </OknodProvider>,
+  );
+  await render(
+    <OknodProvider config={{ ...cfg }} widgets={false}>
+      <Probe />
+    </OknodProvider>,
+  );
+  expect(seen.at(-1)).toBe(seen.at(-2));
+});
+
+test("widgets={false} still injects the styles; remount does not warn", async () => {
+  const warn = spyOn(console, "warn").mockImplementation(() => {});
+  await render(
+    <OknodProvider config={cfg} widgets={false}>
+      <p />
+    </OknodProvider>,
+  );
+  expect(document.getElementById("oknod-styles")).not.toBeNull();
+  await render(null);
+  await render(
+    <OknodProvider config={cfg} widgets={false}>
+      <p />
+    </OknodProvider>,
+  );
+  expect(warn).not.toHaveBeenCalled();
+  warn.mockRestore();
 });

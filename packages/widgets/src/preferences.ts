@@ -1,5 +1,5 @@
 import type { Oknod } from "@oknod/core";
-import { esc, openModal } from "./dom.ts";
+import { esc, live, openModal } from "./dom.ts";
 import { ICONS } from "./icons.ts";
 import { categoryText, type TextKey, t } from "./texts.ts";
 import { applyTheme, resolveTheme } from "./theme.ts";
@@ -48,9 +48,10 @@ class OknodPreferences extends Base {
   }
 
   connectedCallback() {
-    if (!bound || this.#off) return;
-    this.#o = bound;
-    this.#off = bound.on("open-preferences", () => this.#open());
+    const o = live(bound);
+    if (!o || this.#off) return;
+    this.#o = o;
+    this.#off = o.on("open-preferences", () => this.#open());
   }
 
   disconnectedCallback() {

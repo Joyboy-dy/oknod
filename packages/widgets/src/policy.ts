@@ -1,5 +1,5 @@
 import { encodeAcceptanceToken, type Oknod } from "@oknod/core";
-import { esc, safeUrl } from "./dom.ts";
+import { esc, live, safeUrl } from "./dom.ts";
 import { t } from "./texts.ts";
 import { applyTheme, resolveTheme } from "./theme.ts";
 
@@ -74,7 +74,7 @@ class OknodPolicy extends Base {
   };
 
   #render() {
-    const o = bound;
+    const o = live(bound);
     const wasChecked = !!this.#box?.checked;
     this.textContent = "";
     if (!o) return;

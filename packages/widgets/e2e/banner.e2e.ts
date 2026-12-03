@@ -145,8 +145,10 @@ try {
     false,
   );
   assert.equal(
-    await page.evaluate(() => document.querySelector("oknod-banner")),
-    null,
+    await page.evaluate(
+      () => document.querySelector("oknod-banner")?.children.length ?? 0,
+    ),
+    0,
   );
   await page.close();
   console.log("banner e2e ok");

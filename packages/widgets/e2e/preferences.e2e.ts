@@ -142,8 +142,10 @@ try {
     true,
   );
   assert.equal(
-    await page.evaluate(() => document.querySelector("oknod-banner")),
-    null,
+    await page.evaluate(
+      () => document.querySelector("oknod-banner")?.children.length ?? 0,
+    ),
+    0,
   );
   assert.equal(await prefsOpen(), false);
   await page.close();
