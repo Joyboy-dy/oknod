@@ -14,3 +14,4 @@ export function readConsent(
   const s = decodeConsent(cookieValue(cookieHeader));
   return s && isFresh(s, config, now) ? s : null;
 }
+export { uuidv7 } from "./uuid.ts";

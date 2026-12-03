@@ -1,5 +1,6 @@
 export * from "./canonical.ts";
 export * from "./documents.ts";
+export * from "./handler.ts";
 export {
   generateKeyPair,
   importSigningKey,
@@ -9,3 +10,9 @@ export {
 export * from "./memory.ts";
 export * from "./sign.ts";
 export * from "./types.ts";
+export {
+  encodeAcceptanceToken,
+  OknodBadRequest,
+  OknodMethodNotAllowed,
+  OknodVersionMismatch,
+} from "./validate.ts";

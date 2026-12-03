@@ -1,0 +1,340 @@
+import { beforeEach, expect, test } from "bun:test";
+import {
+  createOknodServer,
+  encodeAcceptanceToken,
+  generateKeyPair,
+  memoryStorage,
+  OknodMethodNotAllowed,
+  type OknodServer,
+  type OknodServerOptions,
+  type OknodStorage,
+  OknodVersionMismatch,
+} from "../src/index.ts";
+
+const B = "http://x/api/oknod";
+const config = {
+  cookiePolicyVersion: "5",
+  categories: { analytics: {} },
+  documents: {
+    terms: { version: "3", text: "terms text" },
+    newsletter: { version: "1", type: "marketing" as const, text: "nl" },
+  },
+};
+let storage: OknodStorage;
+let key: string;
+let user: string | null;
+let server: OknodServer;
+
+async function make(extra: Partial<OknodServerOptions> = {}) {
+  return createOknodServer({
+    config,
+    storage,
+    signingKey: key,
+    getSubject: () => user,
+    ...extra,
+  });
+}
+beforeEach(async () => {
+  storage = memoryStorage();
+  key = (await generateKeyPair()).privateKeyPkcs8;
+  user = null;
+  server = await make();
+});
+
+const consent = {
+  anonymousId: "a1",
+  action: "custom",
+  method: "banner",
+  choices: { analytics: true },
+  policyVersion: "5",
+  locale: "fr",
+};
+const post = (
+  path: string,
+  body: unknown,
+  headers: Record<string, string> = {},
+) =>
+  server.handler(
+    new Request(B + path, {
+      method: "POST",
+      headers,
+      body: typeof body === "string" ? body : JSON.stringify(body),
+    }),
+  );
+const get = (path: string) => server.handler(new Request(B + path));
+const all = async (id: string) => storage.list({ subjectId: id });
+
+test("consent: anonymous proof, server-decided fields", async () => {
+  const r = await post("/consent", {
+    ...consent,
+    createdAt: "2000-01-01T00:00:00Z",
+    userId: "hacker",
+  });
+  expect(r.status).toBe(201);
+  expect(r.headers.get("content-type")).toContain("application/json");
+  const [p] = await all("a1");
+  expect(p).toMatchObject({
+    kind: "cookies",
+    documentId: "cookies",
+    documentVersion: "5",
+    documentHash: null,
+    subjectId: "a1",
+    subjectType: "anonymous",
+    ipHash: null,
+    choices: { necessary: true, analytics: true },
+  });
+  expect(p?.createdAt.startsWith("2000")).toBe(false);
+  expect(await server.verify(p as never)).toBe(true);
+});
+
+test("consent: getSubject wins over body", async () => {
+  user = "u1";
+  await post("/consent", { ...consent, userId: "hacker" });
+  expect((await all("u1"))[0]).toMatchObject({
+    subjectId: "u1",
+    subjectType: "user",
+  });
+  expect(await all("hacker")).toEqual([]);
+});
+
+test("consent: missing choices become false, necessary forced true", async () => {
+  await post("/consent", { ...consent, choices: { necessary: false } });
+  expect((await all("a1"))[0]?.choices).toEqual({
+    necessary: true,
+    analytics: false,
+  });
+});
+
+test("consent: stale policyVersion -> 409, nothing stored", async () => {
+  const r = await post("/consent", { ...consent, policyVersion: "4" });
+  expect(r.status).toBe(409);
+  expect(await r.json()).toEqual({ error: "version_mismatch" });
+  expect(await all("a1")).toEqual([]);
+});
+
+test("consent: 413 via header and via body", async () => {
+  const big = JSON.stringify({ ...consent, locale: "x".repeat(5000) });
+  const r1 = await post("/consent", big, { "content-length": "5000" });
+  expect(r1.status).toBe(413);
+  const r2 = await server.handler(
+    new Request(`${B}/consent`, { method: "POST", body: big }),
+  );
+  expect(r2.status).toBe(413);
+  expect(await r2.json()).toEqual({ error: "payload_too_large" });
+});
+
+test("consent: 400 invalid json / unknown category / bad shape", async () => {
+  const r1 = await post("/consent", "{nope");
+  expect(r1.status).toBe(400);
+  expect(await r1.json()).toEqual({ error: "invalid_json" });
+  expect((await post("/consent", "[1]")).status).toBe(400);
+  const r2 = await post("/consent", { ...consent, choices: { ads: true } });
+  expect(r2.status).toBe(400);
+  expect(await r2.json()).toEqual({ error: "unknown_category" });
+  const r3 = await post("/consent", { ...consent, action: "nope" });
+  expect(await r3.json()).toEqual({ error: "invalid_payload" });
+  const r4 = await post("/consent", { ...consent, choices: { analytics: 1 } });
+  expect(r4.status).toBe(400);
+});
+
+test("rateLimit false -> 429", async () => {
+  server = await make({ rateLimit: () => false });
+  const r = await post("/consent", consent);
+  expect(r.status).toBe(429);
+  expect(await r.json()).toEqual({ error: "rate_limited" });
+});
+
+test("404 and 405", async () => {
+  expect((await get("/nope")).status).toBe(404);
+  expect((await server.handler(new Request("http://x/other"))).status).toBe(
+    404,
+  );
+  const r = await get("/consent");
+  expect(r.status).toBe(405);
+  expect(await r.json()).toEqual({ error: "method_not_allowed" });
+  expect((await post("/keys", {})).status).toBe(405);
+  expect((await get("/keys/")).status).toBe(200);
+});
+
+test("500 when storage throws, no leak", async () => {
+  server = await make({
+    storage: {
+      insert: async () => {
+        throw new Error("secret db details");
+      },
+      list: async () => [],
+    },
+  });
+  const r = await post("/consent", consent);
+  expect(r.status).toBe(500);
+  expect(await r.text()).toBe('{"error":"internal"}');
+});
+
+const cookie = (c: object) =>
+  `oknod=${btoa(JSON.stringify(c)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "")}`;
+
+test("identify: 401 without session, 201 with cookie", async () => {
+  expect((await post("/identify", {})).status).toBe(401);
+  user = "u1";
+  const c = cookie({
+    v: 1,
+    id: "a1",
+    c: { necessary: true, analytics: true },
+    p: "5",
+    t: Math.floor(Date.now() / 1000),
+  });
+  // Plain object: when core's DOM tests share the process, happy-dom's Request drops the forbidden `cookie` header.
+  const withCookie = {
+    url: `${B}/identify`,
+    method: "POST",
+    headers: { get: (k: string) => (k === "cookie" ? c : null) },
+    text: async () => "",
+  } as unknown as Request;
+  expect((await server.handler(withCookie)).status).toBe(201);
+  expect((await all("u1"))[0]).toMatchObject({
+    kind: "cookies",
+    subjectType: "user",
+    choices: { necessary: true, analytics: true },
+  });
+  const r = await post("/identify", "");
+  expect(r.status).toBe(400);
+  expect(await r.json()).toEqual({ error: "no_consent" });
+});
+
+test("recordAcceptance", async () => {
+  const ps = await server.recordAcceptance({
+    subjectId: "u1",
+    token: encodeAcceptanceToken({
+      d: [["terms", "3"]],
+      m: "checkbox",
+      l: "fr",
+    }),
+  });
+  expect(ps[0]).toMatchObject({
+    kind: "document",
+    action: "accept",
+    method: "checkbox",
+    documentId: "terms",
+    documentVersion: "3",
+    choices: null,
+    locale: "fr",
+  });
+  expect(ps[0]?.documentHash).toMatch(/^[0-9a-f]{64}$/);
+  expect(await server.verify((await all("u1"))[0] as never)).toBe(true);
+  const t = (d: [string, string][], m: "checkbox" | "implicit_continue") =>
+    server.recordAcceptance({
+      subjectId: "u1",
+      token: encodeAcceptanceToken({ d, m }),
+    });
+  await expect(t([["terms", "2"]], "checkbox")).rejects.toBeInstanceOf(
+    OknodVersionMismatch,
+  );
+  await expect(
+    t([["newsletter", "1"]], "implicit_continue"),
+  ).rejects.toBeInstanceOf(OknodMethodNotAllowed);
+  // all-or-nothing
+  const before = (await all("u1")).length;
+  await t(
+    [
+      ["terms", "3"],
+      ["terms", "9"],
+    ],
+    "checkbox",
+  ).catch(() => {});
+  expect((await all("u1")).length).toBe(before);
+  await expect(t([["ghost", "1"]], "checkbox")).rejects.toThrow();
+  expect(
+    server.recordAcceptance({ subjectId: "u1", token: "!!" }),
+  ).rejects.toThrow();
+});
+
+test("accept route", async () => {
+  const token = encodeAcceptanceToken({ d: [["terms", "3"]], m: "checkbox" });
+  expect((await post("/accept", { token })).status).toBe(401);
+  user = "u1";
+  const r = await post("/accept", { token });
+  expect(r.status).toBe(201);
+  expect(((await r.json()) as { ids: string[] }).ids.length).toBe(1);
+  expect((await post("/accept", {})).status).toBe(400);
+  const bad = encodeAcceptanceToken({ d: [["terms", "2"]], m: "checkbox" });
+  expect((await post("/accept", { token: bad })).status).toBe(409);
+  const mk = encodeAcceptanceToken({
+    d: [["newsletter", "1"]],
+    m: "implicit_continue",
+  });
+  const r2 = await post("/accept", { token: mk });
+  expect(r2.status).toBe(400);
+  expect(await r2.json()).toEqual({ error: "method_not_allowed_for_document" });
+  const r3 = await post("/accept", { token: "!!" });
+  expect(await r3.json()).toEqual({ error: "bad_request" });
+});
+
+test("withdraw + latest", async () => {
+  expect((await post("/withdraw", { documentId: "newsletter" })).status).toBe(
+    401,
+  );
+  user = "u1";
+  await server.recordAcceptance({
+    subjectId: "u1",
+    token: encodeAcceptanceToken({ d: [["newsletter", "1"]], m: "checkbox" }),
+  });
+  expect((await post("/withdraw", { documentId: "newsletter" })).status).toBe(
+    201,
+  );
+  const l = await server.latest("u1", "newsletter");
+  expect(l).toMatchObject({ action: "withdraw", method: "api", choices: null });
+  expect(l?.documentHash).toMatch(/^[0-9a-f]{64}$/);
+  expect(await server.latest("u1", "terms")).toBeNull();
+  const r = await post("/withdraw", { documentId: "terms" });
+  expect(r.status).toBe(400);
+  expect(await r.json()).toEqual({ error: "not_withdrawable" });
+  expect(await (await post("/withdraw", { documentId: "zz" })).json()).toEqual({
+    error: "unknown_document",
+  });
+});
+
+test("keys and me/proofs", async () => {
+  const k = (await (await get("/keys")).json()) as {
+    keys: Record<string, string>;
+  };
+  expect(k.keys).toEqual(server.publicKeys());
+  expect(Object.keys(k.keys).length).toBe(1);
+  server.publicKeys().x = "y";
+  expect(Object.keys(server.publicKeys()).length).toBe(1);
+  expect((await get("/me/proofs")).status).toBe(401);
+  user = "u1";
+  await post("/consent", consent);
+  const r = (await (await get("/me/proofs")).json()) as { proofs: unknown[] };
+  expect(r.proofs.length).toBe(1);
+});
+
+test("userAgent truncated to 256", async () => {
+  await post("/consent", consent, { "user-agent": "u".repeat(400) });
+  expect((await all("a1"))[0]?.userAgent?.length).toBe(256);
+});
+
+test("previousPublicKeys are merged", async () => {
+  const old = await generateKeyPair();
+  server = await make({
+    previousPublicKeys: { [old.keyId]: old.publicKeySpki },
+  });
+  expect(Object.keys(server.publicKeys()).length).toBe(2);
+});
+
+test("hashIp", async () => {
+  const run = async (opts: Partial<OknodServerOptions>, ip?: string) => {
+    storage = memoryStorage();
+    server = await make(opts);
+    await post("/consent", consent, ip ? { "x-forwarded-for": ip } : {});
+    return (await all("a1"))[0]?.ipHash;
+  };
+  const a = await run({ hashIp: true }, "203.0.113.5, 10.0.0.1");
+  expect(a).toMatch(/^[0-9a-f]{64}$/);
+  expect(await run({ hashIp: true }, "203.0.113.99")).toBe(a);
+  expect(await run({ hashIp: true }, "203.0.114.5")).not.toBe(a);
+  const v6 = await run({ hashIp: true }, "2001:db8:1::1");
+  expect(await run({ hashIp: true }, "2001:db8:1:ffff::2")).toBe(v6);
+  expect(await run({ hashIp: true }, "2001:db8:2::1")).not.toBe(v6);
+  expect(await run({ hashIp: true })).toBeNull();
+  expect(await run({}, "203.0.113.5")).toBeNull();
+});

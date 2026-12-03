@@ -1,0 +1,331 @@
+import {
+  type ConsentPayload,
+  normalizeConfig,
+  type OknodConfig,
+} from "@oknod/core";
+import { readConsent, uuidv7 } from "@oknod/core/server";
+import { hashDocuments } from "./documents.ts";
+import { importSigningKey, unb64 } from "./keys.ts";
+import { signProof, verifyProof } from "./sign.ts";
+import type { OknodStorage, Proof, UnsignedProof } from "./types.ts";
+import {
+  decodeToken,
+  OknodBadRequest,
+  OknodMethodNotAllowed,
+  OknodVersionMismatch,
+  truncateIp,
+} from "./validate.ts";
+
+export interface OknodServerOptions {
+  config: OknodConfig;
+  storage: OknodStorage;
+  /** PKCS8 base64 (OKNOD_SIGNING_KEY) */
+  signingKey: string;
+  previousPublicKeys?: Record<string, string>;
+  basePath?: string;
+  getSubject?: (req: Request) => Promise<string | null> | string | null;
+  rateLimit?: (req: Request) => Promise<boolean> | boolean;
+  hashIp?: boolean;
+}
+export interface OknodServer {
+  handler(req: Request): Promise<Response>;
+  recordAcceptance(args: {
+    subjectId: string;
+    token: string;
+    request?: Request;
+  }): Promise<Proof[]>;
+  latest(subjectId: string, documentId: string): Promise<Proof | null>;
+  verify(p: Proof): Promise<boolean>;
+  publicKeys(): Record<string, string>;
+}
+
+const MAX_BODY = 4096;
+const json = (status: number, body: unknown) =>
+  new Response(JSON.stringify(body), {
+    status,
+    headers: { "content-type": "application/json" },
+  });
+const err = (status: number, error: string) => json(status, { error });
+const isObj = (x: unknown): x is Record<string, unknown> =>
+  typeof x === "object" && x !== null && !Array.isArray(x);
+const hex = (b: ArrayBuffer) =>
+  [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, "0")).join("");
+
+export async function createOknodServer(
+  o: OknodServerOptions,
+): Promise<OknodServer> {
+  const config = normalizeConfig(o.config);
+  const hashes = await hashDocuments(config.documents);
+  const key = await importSigningKey(o.signingKey);
+  const keys = { ...o.previousPublicKeys, [key.keyId]: key.publicKeySpki };
+  const base = (o.basePath ?? "/api/oknod").replace(/\/$/, "");
+  const { storage } = o;
+  const categories = Object.keys(config.categories);
+  const hmacKey = o.hashIp
+    ? await crypto.subtle.importKey(
+        "raw",
+        await crypto.subtle.digest("SHA-256", unb64(o.signingKey)),
+        { name: "HMAC", hash: "SHA-256" },
+        false,
+        ["sign"],
+      )
+    : null;
+
+  async function ipHashOf(req?: Request): Promise<string | null> {
+    const first = req?.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
+    const ip = hmacKey && first ? truncateIp(first) : null;
+    return ip && hmacKey
+      ? hex(
+          await crypto.subtle.sign(
+            "HMAC",
+            hmacKey,
+            new TextEncoder().encode(ip),
+          ),
+        )
+      : null;
+  }
+
+  async function store(
+    req: Request | undefined,
+    p: Pick<
+      UnsignedProof,
+      | "kind"
+      | "subjectId"
+      | "subjectType"
+      | "documentId"
+      | "documentVersion"
+      | "documentHash"
+      | "action"
+      | "choices"
+      | "method"
+      | "locale"
+    >,
+  ): Promise<Proof> {
+    const proof = await signProof(
+      {
+        ...p,
+        id: uuidv7(),
+        userAgent: req?.headers.get("user-agent")?.slice(0, 256) ?? null,
+        ipHash: await ipHashOf(req),
+        createdAt: new Date().toISOString(),
+      },
+      key,
+    );
+    await storage.insert(proof);
+    return proof;
+  }
+
+  const fullChoices = (c: Record<string, boolean>) =>
+    Object.fromEntries(
+      categories.map((k) => [
+        k,
+        k === "necessary" || (Object.hasOwn(c, k) && c[k] === true),
+      ]),
+    );
+
+  async function recordAcceptance(a: {
+    subjectId: string;
+    token: string;
+    request?: Request;
+  }): Promise<Proof[]> {
+    const t = decodeToken(a.token);
+    if (
+      t.d.length < 1 ||
+      t.d.length > 20 ||
+      (t.m !== "checkbox" && t.m !== "implicit_continue") ||
+      (t.l !== undefined && typeof t.l !== "string")
+    )
+      throw new OknodBadRequest("invalid token");
+    const seen = new Set<string>();
+    for (const e of t.d) {
+      const [id, version] = Array.isArray(e) ? e : [];
+      if (
+        typeof id !== "string" ||
+        typeof version !== "string" ||
+        !Object.hasOwn(config.documents, id) ||
+        seen.has(id)
+      )
+        throw new OknodBadRequest("invalid document");
+      seen.add(id);
+      const doc = config.documents[id];
+      if (doc?.version !== version) throw new OknodVersionMismatch(id);
+      if (doc.type === "marketing" && t.m === "implicit_continue")
+        throw new OknodMethodNotAllowed(id);
+    }
+    const out: Proof[] = [];
+    for (const [id, version] of t.d)
+      out.push(
+        await store(a.request, {
+          kind: "document",
+          subjectId: a.subjectId,
+          subjectType: "user",
+          documentId: id,
+          documentVersion: version,
+          documentHash: hashes[id] ?? null,
+          action: "accept",
+          choices: null,
+          method: t.m,
+          locale: t.l ?? null,
+        }),
+      );
+    return out;
+  }
+
+  async function readBody(req: Request): Promise<Record<string, unknown>> {
+    if (Number(req.headers.get("content-length")) > MAX_BODY)
+      throw err(413, "payload_too_large");
+    const text = await req.text();
+    if (new TextEncoder().encode(text).length > MAX_BODY)
+      throw err(413, "payload_too_large");
+    try {
+      const b = JSON.parse(text);
+      if (isObj(b)) return b;
+    } catch {}
+    throw err(400, "invalid_json");
+  }
+
+  async function consent(req: Request): Promise<Response> {
+    const b = await readBody(req);
+    const { anonymousId, action, method, choices, policyVersion, locale } = b;
+    if (
+      typeof anonymousId !== "string" ||
+      !anonymousId ||
+      anonymousId.length > 64 ||
+      !["accept_all", "reject_all", "custom"].includes(action as string) ||
+      !["banner", "preferences", "api"].includes(method as string) ||
+      !isObj(choices) ||
+      typeof policyVersion !== "string" ||
+      (locale !== undefined &&
+        (typeof locale !== "string" || locale.length > 16))
+    )
+      return err(400, "invalid_payload");
+    for (const [k, v] of Object.entries(choices)) {
+      if (!Object.hasOwn(config.categories, k))
+        return err(400, "unknown_category");
+      if (typeof v !== "boolean") return err(400, "invalid_payload");
+    }
+    if (policyVersion !== config.cookiePolicyVersion)
+      return err(409, "version_mismatch");
+    const user = await o.getSubject?.(req);
+    const p = await store(req, {
+      kind: "cookies",
+      subjectId: user || anonymousId,
+      subjectType: user ? "user" : "anonymous",
+      documentId: "cookies",
+      documentVersion: config.cookiePolicyVersion,
+      documentHash: null,
+      action: action as ConsentPayload["action"],
+      choices: fullChoices(choices as Record<string, boolean>),
+      method: method as ConsentPayload["method"],
+      locale: (locale as string | undefined) ?? null,
+    });
+    return json(201, { id: p.id });
+  }
+
+  const routes: Record<
+    string,
+    [string, (req: Request, user: string | null) => Promise<Response>]
+  > = {
+    "/consent": ["POST", (req) => consent(req)],
+    "/identify": [
+      "POST",
+      async (req, user) => {
+        if (!user) return err(401, "unauthenticated");
+        const c = readConsent(req.headers.get("cookie"), config);
+        if (!c) return err(400, "no_consent");
+        const p = await store(req, {
+          kind: "cookies",
+          subjectId: user,
+          subjectType: "user",
+          documentId: "cookies",
+          documentVersion: config.cookiePolicyVersion,
+          documentHash: null,
+          action: "custom",
+          choices: fullChoices(c.c),
+          method: "api",
+          locale: null,
+        });
+        return json(201, { id: p.id });
+      },
+    ],
+    "/accept": [
+      "POST",
+      async (req, user) => {
+        if (!user) return err(401, "unauthenticated");
+        const { token } = await readBody(req);
+        if (typeof token !== "string") return err(400, "invalid_payload");
+        try {
+          const ps = await recordAcceptance({
+            subjectId: user,
+            token,
+            request: req,
+          });
+          return json(201, { ids: ps.map((p) => p.id) });
+        } catch (e) {
+          if (e instanceof OknodBadRequest) return err(400, "bad_request");
+          if (e instanceof OknodVersionMismatch)
+            return err(409, "version_mismatch");
+          if (e instanceof OknodMethodNotAllowed)
+            return err(400, "method_not_allowed_for_document");
+          throw e;
+        }
+      },
+    ],
+    "/withdraw": [
+      "POST",
+      async (req, user) => {
+        if (!user) return err(401, "unauthenticated");
+        const { documentId: id } = await readBody(req);
+        if (typeof id !== "string" || !Object.hasOwn(config.documents, id))
+          return err(400, "unknown_document");
+        const doc = config.documents[id];
+        if (doc?.type !== "marketing") return err(400, "not_withdrawable");
+        const p = await store(req, {
+          kind: "document",
+          subjectId: user,
+          subjectType: "user",
+          documentId: id,
+          documentVersion: doc.version,
+          documentHash: hashes[id] ?? null,
+          action: "withdraw",
+          choices: null,
+          method: "api",
+          locale: null,
+        });
+        return json(201, { id: p.id });
+      },
+    ],
+    "/keys": ["GET", async () => json(200, { keys: keys })],
+    "/me/proofs": [
+      "GET",
+      async (_req, user) =>
+        user
+          ? json(200, { proofs: await storage.list({ subjectId: user }) })
+          : err(401, "unauthenticated"),
+    ],
+  };
+
+  return {
+    async handler(req) {
+      try {
+        const path = new URL(req.url).pathname;
+        if (path !== base && !path.startsWith(`${base}/`))
+          return err(404, "not_found");
+        const route = path.slice(base.length).replace(/\/$/, "");
+        const r = Object.hasOwn(routes, route) ? routes[route] : undefined;
+        if (!r) return err(404, "not_found");
+        if (req.method !== r[0]) return err(405, "method_not_allowed");
+        if (r[0] === "POST" && o.rateLimit && !(await o.rateLimit(req)))
+          return err(429, "rate_limited");
+        return await r[1](req, (await o.getSubject?.(req)) || null);
+      } catch (e) {
+        return e instanceof Response ? e : err(500, "internal");
+      }
+    },
+    recordAcceptance,
+    latest: async (subjectId, documentId) =>
+      (await storage.list({ subjectId, documentId, limit: 1 }))[0] ?? null,
+    verify: (p) => verifyProof(p, keys),
+    publicKeys: () => ({ ...keys }),
+  };
+}
