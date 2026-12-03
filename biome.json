@@ -3,5 +3,11 @@
     "includes": ["**", "!**/dist", "!**/node_modules", "!.superpowers", "!docs"]
   },
   "formatter": { "indentStyle": "space" },
-  "linter": { "enabled": true, "rules": { "preset": "recommended" } }
+  "linter": { "enabled": true, "rules": { "preset": "recommended" } },
+  "overrides": [
+    {
+      "includes": ["**/test/**"],
+      "linter": { "rules": { "suspicious": { "noDocumentCookie": "off" } } }
+    }
+  ]
 }
