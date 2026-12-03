@@ -24,8 +24,8 @@ class OknodPreferences extends Base {
       if (!act || !o) return;
       if (act === "save") {
         const choices: Record<string, boolean> = {};
-        for (const i of this.querySelectorAll<HTMLInputElement>(
-          "input[data-cat]",
+        for (const i of Array.from(
+          this.querySelectorAll<HTMLInputElement>("input[data-cat]"),
         ))
           choices[i.dataset.cat as string] = i.checked;
         o.set(choices, "preferences");
