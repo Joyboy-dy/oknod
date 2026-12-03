@@ -50,12 +50,23 @@ ${R} .ok-services summary{display:flex;align-items:center;gap:6px;font-size:13px
 ${R} .ok-services summary::-webkit-details-marker{display:none}
 ${R} .ok-services summary svg{width:16px;height:16px;transition:transform .15s}
 ${R} .ok-services[open] summary svg{transform:rotate(180deg)}
-${R} .ok-services li{display:flex;justify-content:space-between;gap:12px;margin-top:6px;padding:8px 12px;border-radius:8px;background:var(--ok-surface);font-size:13px}
+${R} .ok-services ul{margin-top:2px}
+${R} .ok-services li{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr) auto;align-items:baseline;gap:12px;overflow-wrap:anywhere;margin-top:6px;padding:8px 12px;border-radius:8px;background:var(--ok-surface);font-size:13px}
 ${R} .ok-services code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px}
 ${R} .ok-tip{position:absolute;padding:6px 10px;border-radius:8px;background:var(--ok-fg);color:var(--ok-bg);font-size:12px;line-height:16px}
+${R}.ok-dialog--p{width:min(600px,calc(100vw - 32px));max-height:min(720px,calc(100vh - 32px));padding:0;overflow:hidden}
+${R}.ok-dialog--p[open]{display:flex;flex-direction:column}
+${R} .ok-prefs-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 12px 12px 24px;border-bottom:1px solid var(--ok-border)}
+${R} .ok-prefs-body{flex:1 1 auto;min-height:0;overflow-y:auto;padding:0 24px 16px}
+${R} .ok-prefs-body p{margin-top:2px;font-size:13px}
+${R} .ok-prefs-body .ok-cat:first-child .ok-row{border-top:0}
+${R} .ok-prefs-body .ok-row>div{min-width:0}
+${R} .ok-always{flex:none;font-size:13px;font-weight:500;color:var(--ok-muted)}
+${R} .ok-prefs-foot{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:16px 24px;border-top:1px solid var(--ok-border)}
+${R} .ok-prefs-foot .ok-save{margin-left:auto}
 ${R} :focus-visible{outline:2px solid var(--ok-ring);outline-offset:2px}
 @media (max-width:639px){${R} .ok-bar-in{flex-direction:column;align-items:stretch;gap:12px}${R}.ok-bar .ok-actions{grid-template-columns:1fr 1fr}${R}.ok-bar .ok-actions .ok-btn--outline{grid-column:1/-1;order:3}}
-@media (max-width:479px){${R} .ok-btn{height:48px}${R} .ok-btn--link{height:auto;min-height:48px}${R} .ok-actions{display:grid;grid-template-columns:1fr 1fr}${R} .ok-actions .ok-btn--outline{grid-column:1/-1}}
+@media (max-width:479px){${R} .ok-prefs-foot{display:grid;grid-template-columns:1fr 1fr}${R} .ok-prefs-foot .ok-save{grid-column:1/-1;margin-left:0}${R} .ok-btn{height:48px}${R} .ok-btn--link{height:auto;min-height:48px}${R} .ok-actions{display:grid;grid-template-columns:1fr 1fr}${R} .ok-actions .ok-btn--outline{grid-column:1/-1}}
 @media (prefers-reduced-motion:reduce){${R} *,${R} *::before,${R} *::after{transition:none!important;animation:none!important}}
 `.trim();
 

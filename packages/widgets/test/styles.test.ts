@@ -36,3 +36,15 @@ test("CSS avoids pitfalls: font shorthand with var(), structural selectors on bu
     /\.ok-btn[^{]*:(first|last|nth)-child|:(first|last|nth)-child[^{]*\.ok-btn/,
   );
 });
+
+test("CSS styles the preferences dialog: 600px, 720px max, scrolling body, footer, mobile columns", () => {
+  expect(CSS).toContain("min(600px,calc(100vw - 32px))");
+  expect(CSS).toContain("min(720px,calc(100vh - 32px))");
+  expect(CSS).toMatch(/\.ok-prefs-body\{[^}]*overflow-y:auto/);
+  expect(CSS).toMatch(/\.ok-dialog--p\[open\]\{display:flex/);
+  expect(CSS).toMatch(/\.ok-prefs-foot\{[^}]*border-top/);
+  expect(CSS).toMatch(/\.ok-services li\{display:grid;grid-template-columns/);
+  expect(CSS).toMatch(
+    /max-width:479px\)\{[^@]*\.ok-prefs-foot\{display:grid;grid-template-columns:1fr 1fr\}/,
+  );
+});

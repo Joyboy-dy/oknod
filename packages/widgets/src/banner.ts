@@ -1,5 +1,7 @@
 import type { NormalizedConfig, Oknod } from "@oknod/core";
+import { esc, openModal } from "./dom.ts";
 import { ICONS } from "./icons.ts";
+import { definePreferences } from "./preferences.ts";
 import { injectStyles } from "./styles.ts";
 import { categoryText, type TextKey, t } from "./texts.ts";
 import { applyTheme, resolveTheme } from "./theme.ts";
@@ -7,15 +9,6 @@ import { applyTheme, resolveTheme } from "./theme.ts";
 let bound: Oknod | undefined;
 const warned = new WeakSet<NormalizedConfig>();
 let uid = 0;
-
-const esc = (s: string) =>
-  s.replace(
-    /[&<>"']/g,
-    (c) =>
-      ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[
-        c
-      ] as string,
-  );
 
 // Only http(s), absolute-path, hash and scheme-less relative URLs; javascript:, data: etc. are dropped.
 // biome-ignore lint/suspicious/noControlCharactersInRegex: browsers ignore control chars inside a scheme
@@ -109,31 +102,11 @@ class OknodBanner extends Base {
   }
 
   #openDialog(d: HTMLDialogElement, o: Oknod) {
-    const reject = () => {
+    openModal(d, () => {
+      // Escape on a preferences dialog stacked over C must not refuse here.
+      if (document.querySelector("oknod-preferences dialog[open]")) return;
       o.rejectAll("banner");
       this.remove();
-    };
-    const native = typeof d.showModal === "function";
-    d.addEventListener("cancel", (e) => {
-      e.preventDefault();
-      reject();
-    });
-    if (native) d.showModal();
-    else {
-      d.setAttribute("aria-modal", "true");
-      d.show();
-    }
-    // Chromium lets Tab leave a native modal dialog for the browser UI: wrap focus ourselves.
-    // Without showModal, Escape is ours too.
-    d.addEventListener("keydown", (e) => {
-      if (e.key === "Escape" && !native) return reject();
-      if (e.key !== "Tab") return;
-      const f = Array.from(d.querySelectorAll<HTMLElement>("button,a[href]"));
-      const edge = f[e.shiftKey ? 0 : f.length - 1];
-      if (document.activeElement === edge || document.activeElement === d) {
-        e.preventDefault();
-        f[e.shiftKey ? f.length - 1 : 0]?.focus();
-      }
     });
     d.querySelector("button")?.focus();
   }
@@ -146,6 +119,7 @@ class OknodBanner extends Base {
 
 export function defineWidgets(oknod: Oknod): void {
   bound = oknod;
+  definePreferences(oknod);
   if (!customElements.get("oknod-banner"))
     customElements.define("oknod-banner", OknodBanner);
 }
