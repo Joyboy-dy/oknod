@@ -71,6 +71,10 @@ ${R} .ok-prefs-body .ok-row>div{min-width:0}
 ${R} .ok-always{flex:none;font-size:13px;font-weight:500;color:var(--ok-muted)}
 ${R} .ok-prefs-foot{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:16px 24px;border-top:1px solid var(--ok-border)}
 ${R} .ok-prefs-foot .ok-save{margin-left:auto}
+${R}.ok-policy{background:transparent}
+${R} .ok-policy-label{display:flex;align-items:flex-start;gap:10px;min-height:44px;padding:11px 0;box-sizing:border-box;font-size:14px;line-height:21px;color:var(--ok-fg);cursor:pointer}
+${R} .ok-policy-check{box-sizing:border-box;appearance:auto;flex:none;width:18px;height:18px;margin:2px 0 0;accent-color:var(--ok-primary);cursor:pointer}
+${R} .ok-policy-text{font-size:14px;line-height:21px}
 ${R} :focus-visible{outline:2px solid var(--ok-ring);outline-offset:2px}
 @media (max-width:639px){${R} .ok-bar-in{flex-direction:column;align-items:stretch;gap:12px}${R}.ok-bar .ok-actions{grid-template-columns:1fr 1fr}${R}.ok-bar .ok-actions .ok-btn--outline{grid-column:1/-1;order:3}}
 @media (max-width:479px){${R} .ok-icon-btn{width:48px;height:48px}${R} .ok-prefs-foot{display:grid;grid-template-columns:1fr 1fr}${R} .ok-prefs-foot .ok-save{grid-column:1/-1;margin-left:0}${R} .ok-btn{height:48px}${R} .ok-btn--link{height:auto;min-height:48px}${R} .ok-actions{display:grid;grid-template-columns:1fr 1fr}${R} .ok-actions .ok-btn--outline{grid-column:1/-1}}

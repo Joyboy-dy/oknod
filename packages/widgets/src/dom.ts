@@ -37,3 +37,14 @@ export function openModal(
     }
   });
 }
+
+// Only http(s), absolute-path, hash and scheme-less relative URLs; javascript:, data: etc. are dropped.
+// biome-ignore lint/suspicious/noControlCharactersInRegex: browsers ignore control chars inside a scheme
+const CTRL = /[\u0000-\u0020]/g;
+export function safeUrl(u: string | undefined): string | undefined {
+  if (!u) return undefined;
+  const probe = u.replace(CTRL, "");
+  return /^[a-z][a-z0-9+.-]*:/i.test(probe) && !/^https?:/i.test(probe)
+    ? undefined
+    : u;
+}

@@ -1,6 +1,7 @@
 import type { NormalizedConfig, Oknod } from "@oknod/core";
-import { esc, openModal } from "./dom.ts";
+import { esc, openModal, safeUrl } from "./dom.ts";
 import { ICONS } from "./icons.ts";
+import { definePolicy } from "./policy.ts";
 import { definePreferences } from "./preferences.ts";
 import { injectStyles } from "./styles.ts";
 import { categoryText, type TextKey, t } from "./texts.ts";
@@ -10,17 +11,6 @@ import { defineTrigger } from "./trigger.ts";
 let bound: Oknod | undefined;
 const warned = new WeakSet<NormalizedConfig>();
 let uid = 0;
-
-// Only http(s), absolute-path, hash and scheme-less relative URLs; javascript:, data: etc. are dropped.
-// biome-ignore lint/suspicious/noControlCharactersInRegex: browsers ignore control chars inside a scheme
-const CTRL = /[\u0000-\u0020]/g;
-function safeUrl(u: string | undefined): string | undefined {
-  if (!u) return undefined;
-  const probe = u.replace(CTRL, "");
-  return /^[a-z][a-z0-9+.-]*:/i.test(probe) && !/^https?:/i.test(probe)
-    ? undefined
-    : u;
-}
 
 const CAT_ICON: Record<string, keyof typeof ICONS> = {
   analytics: "chart",
@@ -122,6 +112,7 @@ export function defineWidgets(oknod: Oknod): void {
   bound = oknod;
   definePreferences(oknod);
   defineTrigger(oknod);
+  definePolicy(oknod);
   if (!customElements.get("oknod-banner"))
     customElements.define("oknod-banner", OknodBanner);
 }
