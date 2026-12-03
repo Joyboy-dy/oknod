@@ -33,6 +33,10 @@ const cfg = {
   endpoint: "/api",
   privacyPolicyUrl: "/privacy",
   categories: { analytics: {}, marketing: {} },
+  services: [
+    { id: "ga", category: "analytics", cookies: ["_ga"] },
+    { id: "ga4", category: "analytics" },
+  ],
 };
 
 const browser = await launch();
@@ -79,6 +83,16 @@ try {
     ),
     "Fermer sans enregistrer",
   );
+  const sum = () =>
+    page.locator("oknod-preferences summary").first().textContent();
+  await page.waitForTimeout(300);
+  assert.equal((await sum())?.trim(), "Voir les 2 services");
+  await page.click("oknod-preferences summary");
+  await page.waitForTimeout(150);
+  assert.equal((await sum())?.trim(), "Masquer les 2 services");
+  await page.click("oknod-preferences summary");
+  await page.waitForTimeout(150);
+  assert.equal((await sum())?.trim(), "Voir les 2 services");
   await page.keyboard.press("Escape");
   assert.equal(await prefsOpen(), false, "Escape closes preferences");
   assert.equal(await bannerOpen(), true, "C stays open");

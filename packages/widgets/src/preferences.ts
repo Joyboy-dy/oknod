@@ -37,6 +37,8 @@ class OknodPreferences extends Base {
     this.addEventListener(
       "toggle",
       (e) => {
+        // Chromium also fires toggle on <dialog>: only the services panels matter.
+        if (!(e.target as Element).matches?.("details.ok-services")) return;
         const d = e.target as HTMLDetailsElement;
         const s = d.querySelector("summary span");
         if (s) s.textContent = d.dataset[d.open ? "hide" : "show"] ?? "";
@@ -52,6 +54,7 @@ class OknodPreferences extends Base {
   }
 
   disconnectedCallback() {
+    if (this.querySelector("dialog[open]")) this.#close();
     this.#off?.();
     this.#off = undefined;
   }

@@ -66,7 +66,7 @@ ${R} .ok-prefs-foot{display:flex;flex-wrap:wrap;align-items:center;gap:8px;paddi
 ${R} .ok-prefs-foot .ok-save{margin-left:auto}
 ${R} :focus-visible{outline:2px solid var(--ok-ring);outline-offset:2px}
 @media (max-width:639px){${R} .ok-bar-in{flex-direction:column;align-items:stretch;gap:12px}${R}.ok-bar .ok-actions{grid-template-columns:1fr 1fr}${R}.ok-bar .ok-actions .ok-btn--outline{grid-column:1/-1;order:3}}
-@media (max-width:479px){${R} .ok-prefs-foot{display:grid;grid-template-columns:1fr 1fr}${R} .ok-prefs-foot .ok-save{grid-column:1/-1;margin-left:0}${R} .ok-btn{height:48px}${R} .ok-btn--link{height:auto;min-height:48px}${R} .ok-actions{display:grid;grid-template-columns:1fr 1fr}${R} .ok-actions .ok-btn--outline{grid-column:1/-1}}
+@media (max-width:479px){${R} .ok-icon-btn{width:48px;height:48px}${R} .ok-prefs-foot{display:grid;grid-template-columns:1fr 1fr}${R} .ok-prefs-foot .ok-save{grid-column:1/-1;margin-left:0}${R} .ok-btn{height:48px}${R} .ok-btn--link{height:auto;min-height:48px}${R} .ok-actions{display:grid;grid-template-columns:1fr 1fr}${R} .ok-actions .ok-btn--outline{grid-column:1/-1}}
 @media (prefers-reduced-motion:reduce){${R} *,${R} *::before,${R} *::after{transition:none!important;animation:none!important}}
 `.trim();
 

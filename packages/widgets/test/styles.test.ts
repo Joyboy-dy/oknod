@@ -48,3 +48,9 @@ test("CSS styles the preferences dialog: 600px, 720px max, scrolling body, foote
     /max-width:479px\)\{[^@]*\.ok-prefs-foot\{display:grid;grid-template-columns:1fr 1fr\}/,
   );
 });
+
+test("close icon button grows to 48px on mobile", () => {
+  expect(CSS).toMatch(
+    /max-width:479px\)\{[^@]*\.ok-icon-btn\{width:48px;height:48px\}/,
+  );
+});

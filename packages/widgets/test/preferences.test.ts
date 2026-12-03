@@ -276,3 +276,23 @@ test("without showModal: aria-modal, Escape keydown closes without saving", () =
     proto.showModal = real;
   }
 });
+
+test("service id and cookies are escaped; removing the element closes the dialog and restores focus", () => {
+  const o = mount({
+    ...cfg,
+    services: [
+      { id: "<b>x</b>", category: "analytics", cookies: ["<b>c</b>"] },
+    ],
+  });
+  const opener = document.createElement("button");
+  document.body.appendChild(opener);
+  opener.focus();
+  o.openPreferences();
+  expect(prefs().querySelector("li b")).toBeNull();
+  expect(prefs().querySelector("li")?.textContent).toContain("<b>x</b>");
+  expect(prefs().querySelector("li code")?.textContent).toBe("<b>c</b>");
+  const d = dlg();
+  prefs().remove();
+  expect(d.hasAttribute("open")).toBe(false);
+  expect(document.activeElement).toBe(opener);
+});
