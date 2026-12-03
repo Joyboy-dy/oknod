@@ -129,7 +129,9 @@ export function t(
   vars: Record<string, string> = {},
 ): string {
   const s = config.texts[key] ?? TEXTS[config.locale][key];
-  return s.replace(/\{(\w+)\}/g, (m, n: string) => vars[n] ?? m);
+  return s.replace(/\{(\w+)\}/g, (m, n: string) =>
+    Object.hasOwn(vars, n) ? (vars[n] as string) : m,
+  );
 }
 
 const BUILTIN: Record<string, [TextKey, TextKey]> = {

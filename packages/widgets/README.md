@@ -4,7 +4,7 @@ Cookie consent widgets as Web Components (banner in three formats, preferences d
 
 ## Comportements
 
-Probe and size measurement (`test/uisdk.test.ts`, `Bun.build` minified, gzip). Budget for UI SDK code: 15 000 B.
+Probe: `test/uisdk.test.ts` (happy-dom). Size: `bun packages/widgets/scripts/measure-uisdk.ts` (Bun.build in memory, minified, gzip). Budget for UI SDK code: 15 000 B. Each "alone" number is that module bundled by itself, without core.
 
 | Behavior                             | Choice                                  | Why                                                                                        |
 | ------------------------------------ | --------------------------------------- | ------------------------------------------------------------------------------------------ |
@@ -13,4 +13,4 @@ Probe and size measurement (`test/uisdk.test.ts`, `Bun.build` minified, gzip). B
 | Acceptance checkbox                  | native `<input type="checkbox">`        | `ui-checkbox` same `attachInternals` failure; alone 28 982 B                               |
 | Services list (show/hide)            | native `<details>` / `<summary>`        | `ui-collapsible` passes the probe but alone is 26 201 B, over the 15 000 B budget          |
 
-Every UI SDK module ships a shared runtime of about 25 KB gzip, so none fits. The four modules together with core weigh 71 481 B.
+Every UI SDK module ships a shared runtime of about 25 KB gzip, so none fits. core + dialog + checkbox + collapsible bundled together: 71 341 B (71 482 B with switch); core alone: 3 586 B.

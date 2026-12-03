@@ -2,6 +2,8 @@ import "./dom";
 import { beforeAll, expect, test } from "bun:test";
 
 // Probe: which @ui-sdk/web modules work under happy-dom. Results are recorded in README "Comportements".
+const noInternals =
+  typeof document.createElement("div").attachInternals === "undefined";
 const tick = (ms = 30) => new Promise((r) => setTimeout(r, ms));
 
 beforeAll(async () => {
@@ -29,16 +31,21 @@ test("happy-dom lacks attachInternals (why ui-switch and ui-checkbox are skipped
   );
 });
 
-test.skip("ui-switch toggles checked on click [FAILS under happy-dom: attachInternals is not a function; use native input role=switch]", async () => {
-  document.body.innerHTML = `<ui-switch id="s"><ui-switch-thumb></ui-switch-thumb></ui-switch>`;
-  await tick();
-  const s = document.getElementById("s") as HTMLElement & { checked?: boolean };
-  s.click();
-  await tick();
-  expect(s.checked).toBe(true);
-});
+test.skipIf(noInternals)(
+  "ui-switch toggles checked on click [FAILS under happy-dom: attachInternals is not a function; use native input role=switch]",
+  async () => {
+    document.body.innerHTML = `<ui-switch id="s"><ui-switch-thumb></ui-switch-thumb></ui-switch>`;
+    await tick();
+    const s = document.getElementById("s") as HTMLElement & {
+      checked?: boolean;
+    };
+    s.click();
+    await tick();
+    expect(s.checked).toBe(true);
+  },
+);
 
-test.skip("open ui-dialog traps Tab inside its content [FAILS under happy-dom: opens then closes itself, focus never enters, no inert/trap; use native <dialog>]", async () => {
+test.skip("open ui-dialog traps Tab inside its content [FAILS under happy-dom: opens then closes itself, focus never enters, no inert/trap, likely a happy-dom artifact (no layout/focus support) but unverified in a real browser; use native <dialog>]", async () => {
   document.body.innerHTML = `
     <button id="outside">outside</button>
     <ui-dialog>
@@ -62,6 +69,20 @@ test.skip("open ui-dialog traps Tab inside its content [FAILS under happy-dom: o
   document.activeElement?.dispatchEvent(ev);
   expect(ev.defaultPrevented).toBe(true);
 });
+
+test.skipIf(noInternals)(
+  "ui-checkbox toggles checked on click [FAILS under happy-dom: attachInternals is not a function; use native input checkbox]",
+  async () => {
+    document.body.innerHTML = `<ui-checkbox id="c"></ui-checkbox>`;
+    await tick();
+    const c = document.getElementById("c") as HTMLElement & {
+      checked?: boolean;
+    };
+    c.click();
+    await tick();
+    expect(c.checked).toBe(true);
+  },
+);
 
 test("ui-collapsible opens on trigger click", async () => {
   document.body.innerHTML = `

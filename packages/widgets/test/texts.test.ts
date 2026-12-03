@@ -50,3 +50,54 @@ test("categoryText: built-ins, free category, overrides", () => {
     desc: "Lecteurs",
   });
 });
+
+test("t ignores inherited names in vars", () => {
+  expect(t(cfg({ texts: { and: "{constructor}" } }), "and", {})).toBe(
+    "{constructor}",
+  );
+});
+
+test("fr table is pinned to the brief", () => {
+  expect(TEXTS.fr).toEqual({
+    title: "Vos choix sur les cookies",
+    body: "Nous utilisons des cookies pour mesurer l'audience et améliorer le site. Vous pouvez tout accepter, tout refuser ou choisir par catégorie. Votre choix est gardé 13 mois.",
+    policyLink: "Politique de confidentialité",
+    learnMore: "En savoir plus",
+    customize: "Personnaliser",
+    customizeLong: "Personnaliser mes choix",
+    rejectAll: "Tout refuser",
+    acceptAll: "Tout accepter",
+    continueWithout: "Continuer sans accepter",
+    modalTitle: "Avant de continuer",
+    modalBody:
+      "Ce site utilise des cookies pour {count} usages. Aucun n'est activé sans votre accord, et vous pouvez changer d'avis à tout moment depuis le pied de page.",
+    chooseByCategory: "Choisir par catégorie",
+    keptFor: "Choix gardé 13 mois.",
+    prefsTitle: "Préférences de cookies",
+    close: "Fermer sans enregistrer",
+    alwaysOn: "Toujours actifs",
+    save: "Enregistrer mes choix",
+    showServices: "Voir",
+    hideServices: "Masquer",
+    service: "le service",
+    services: "les {count} services",
+    manage: "Gérer les cookies",
+    catNecessary: "Nécessaires",
+    catNecessaryDesc:
+      "Font marcher le site : session, sécurité, mémorisation de ce choix.",
+    catAnalytics: "Statistiques",
+    catAnalyticsDesc:
+      "Nous aident à comprendre comment le site est utilisé, de façon agrégée.",
+    catMarketing: "Marketing",
+    catMarketingDesc:
+      "Mesurent nos campagnes et personnalisent les publicités.",
+    catPreferences: "Préférences",
+    catPreferencesDesc: "Retiennent vos réglages, comme la langue.",
+    acceptDocs: "J'accepte les {docs}.",
+    and: "et",
+    readDocs: "J'ai lu la {docs}.",
+    implicitPrefix: "En continuant, vous acceptez nos {docs}.",
+    optional: "(facultatif)",
+    required: "obligatoire",
+  });
+});
