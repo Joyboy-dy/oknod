@@ -19,6 +19,12 @@ Status: `@oknod/core`, `@oknod/server`, the Drizzle and Prisma storage adapters,
 | [`@oknod/drizzle`](packages/drizzle) | Storage for Drizzle (pg, mysql, sqlite)                                                 |
 | [`@oknod/prisma`](packages/prisma)   | Storage for Prisma                                                                      |
 
+## Using an AI agent?
+
+[`docs/agents/integrate.md`](docs/agents/integrate.md) is a step-by-step procedure written for coding agents (Claude Code, Cursor, Codex…): detect the stack, install, configure, wire the server, the client and the signup form, then verify. It ships inside `@oknod/core`, so after install you can tell your agent: "Add oknod to this project by following `node_modules/@oknod/core/integrate.md`." [`llms.txt`](llms.txt) lists the docs in the [llms.txt](https://llmstxt.org) format.
+
+The repository also has an Agent Skill, [`skills/oknod`](skills/oknod/SKILL.md), so your agent reaches for the guide on its own whenever you ask for a cookie banner, consent or terms acceptance. To install it, copy the `skills/oknod` folder into your project's `.claude/skills/` (Claude Code), or into your agent's skills folder.
+
 ## Install
 
 ```sh

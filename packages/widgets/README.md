@@ -1,3 +1,5 @@
+> AI agents: read `node_modules/@oknod/core/integrate.md`
+
 # @oknod/widgets
 
 Cookie consent widgets for [oknod](../../README.md), as Web Components built on `@oknod/core`: a banner in three formats, a preferences dialog, a reopen button and a document-acceptance field for signup forms. Plain DOM, no framework. For React, use [`@oknod/react`](../react).

@@ -46,10 +46,12 @@
   },
   "files": [
     "dist",
-    "schema.json"
+    "schema.json",
+    "llms.txt",
+    "integrate.md"
   ],
   "scripts": {
-    "build": "tsdown src/index.ts src/server.ts src/dev.ts --format esm --dts --no-fixed-extension",
+    "build": "tsdown src/index.ts src/server.ts src/dev.ts --format esm --dts --no-fixed-extension && bun ../../scripts/copy-agent-docs.ts",
     "typecheck": "tsc --noEmit -p tsconfig.json"
   }
 }

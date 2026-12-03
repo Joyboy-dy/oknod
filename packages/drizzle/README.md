@@ -1,3 +1,5 @@
+> AI agents: read `node_modules/@oknod/core/integrate.md`
+
 # @oknod/drizzle
 
 Drizzle storage for [@oknod/server](../server/README.md). Requires `drizzle-orm` >= 0.36.

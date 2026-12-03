@@ -1,3 +1,5 @@
+> AI agents: read `node_modules/@oknod/core/integrate.md`
+
 # @oknod/server
 
 Fetch-API handler for [oknod](../../README.md): records consent and acceptance as Ed25519-signed, append-only proofs.

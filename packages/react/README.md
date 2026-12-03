@@ -1,3 +1,5 @@
+> AI agents: read `node_modules/@oknod/core/integrate.md`
+
 # @oknod/react
 
 React 19 bindings for [oknod](../../README.md): a provider, hooks and components over `@oknod/core` and [`@oknod/widgets`](../widgets). Safe under SSR, hydration and StrictMode.

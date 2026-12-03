@@ -1,0 +1,16 @@
+# oknod
+
+> Open-source cookie consent for web apps: a banner that blocks trackers until the visitor chooses, and Ed25519-signed proofs of consent and terms acceptance stored in the app's own database.
+
+## Docs
+
+- [Agent integration guide](https://github.com/Joyboy-dy/oknod/blob/main/docs/agents/integrate.md): the step-by-step procedure to add oknod to a project; read it first
+- [oknod README](https://github.com/Joyboy-dy/oknod/blob/main/README.md): overview, server wiring, signup acceptance, proof format
+- [@oknod/core](https://github.com/Joyboy-dy/oknod/blob/main/packages/core/README.md): browser library, consent state, script gating, Google Consent Mode
+- [@oknod/server](https://github.com/Joyboy-dy/oknod/blob/main/packages/server/README.md): Fetch-API handler, signing, proof verification
+- [@oknod/widgets](https://github.com/Joyboy-dy/oknod/blob/main/packages/widgets/README.md): banner, preferences, reopen button and signup acceptance field as Web Components
+- [@oknod/react](https://github.com/Joyboy-dy/oknod/blob/main/packages/react/README.md): React 19 provider, hooks and components
+- [@oknod/drizzle](https://github.com/Joyboy-dy/oknod/blob/main/packages/drizzle/README.md): Drizzle storage (PostgreSQL, MySQL, SQLite)
+- [@oknod/prisma](https://github.com/Joyboy-dy/oknod/blob/main/packages/prisma/README.md): Prisma storage
+- [Design spec](https://github.com/Joyboy-dy/oknod/blob/main/docs/superpowers/specs/2026-12-03-oknod-design.md): the full design, in French
+- [Config schema](https://github.com/Joyboy-dy/oknod/blob/main/packages/core/schema.json): JSON Schema of `oknod.json`

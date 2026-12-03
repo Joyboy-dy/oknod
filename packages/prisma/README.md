@@ -1,3 +1,5 @@
+> AI agents: read `node_modules/@oknod/core/integrate.md`
+
 # @oknod/prisma
 
 Prisma storage for [@oknod/server](../server/README.md).

@@ -1,3 +1,5 @@
+> AI agents: read `node_modules/@oknod/core/integrate.md`
+
 # @oknod/core
 
 Browser library for [oknod](../../README.md): consent state, script gating by category, Google Consent Mode. No dependencies.
