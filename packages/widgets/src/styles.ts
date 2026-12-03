@@ -1,0 +1,48 @@
+const R = ".ok-root";
+// Host globals (e.g. Tailwind preflight) must not leak in: revert first, style after.
+export const CSS = `
+${R} :is(button,a,input,h2,h3,p,ul,li,summary,dialog),${R}:is(dialog){all:revert}
+${R}{box-sizing:border-box;font:400 14px/21px var(--ok-font);color:var(--ok-fg);background:var(--ok-bg);-webkit-text-size-adjust:100%}
+${R} *,${R} *::before,${R} *::after{box-sizing:border-box}
+${R} h2,${R} h3{margin:0;font-size:15px;line-height:22px;font-weight:600;color:var(--ok-fg)}
+${R} p{margin:0;color:var(--ok-muted)}
+${R} ul{margin:0;padding:0;list-style:none}
+${R} a{color:var(--ok-fg);text-decoration:underline;text-underline-offset:2px;cursor:pointer}
+${R}.ok-bar{position:fixed;inset:auto 0 0 0;z-index:2147483000;border-top:1px solid var(--ok-border);box-shadow:0 -8px 24px rgba(0,0,0,.06);padding:16px 20px}
+${R}.ok-card{position:fixed;right:20px;bottom:20px;z-index:2147483000;width:min(400px,calc(100vw - 32px));border:1px solid var(--ok-border);border-radius:calc(var(--ok-radius) + 6px);box-shadow:0 12px 32px rgba(0,0,0,.10),0 2px 6px rgba(0,0,0,.05);padding:20px}
+${R}.ok-dialog{width:min(560px,calc(100vw - 32px));max-height:calc(100vh - 32px);overflow:auto;margin:auto;padding:24px;font:400 14px/21px var(--ok-font);border:1px solid var(--ok-border);border-radius:calc(var(--ok-radius) + 8px);box-shadow:0 24px 64px rgba(0,0,0,.22);color:var(--ok-fg);background:var(--ok-bg)}
+${R}.ok-dialog h2{font-size:20px;line-height:28px}
+${R}.ok-dialog::backdrop{background:rgba(9,9,11,.45)}
+${R} .ok-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:16px}
+${R} .ok-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:44px;padding:0 18px;border:1px solid transparent;border-radius:var(--ok-radius);font:500 14px/1 var(--ok-font);cursor:pointer;text-decoration:none;white-space:nowrap;transition:background-color .15s,border-color .15s,opacity .15s}
+${R} .ok-btn--primary{background:var(--ok-primary);border-color:var(--ok-primary);color:var(--ok-primary-fg)}
+${R} .ok-btn--outline{background:transparent;border-color:var(--ok-border);color:var(--ok-fg)}
+${R} .ok-btn--primary:hover,${R} .ok-btn--outline:hover{opacity:.9}
+${R} .ok-btn--link{height:32px;padding:0 4px;border:0;background:none;color:var(--ok-muted);font-size:13px;text-decoration:underline;text-underline-offset:2px}
+${R} .ok-icon-btn{display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;border:0;border-radius:var(--ok-radius);background:transparent;color:var(--ok-fg);cursor:pointer}
+${R} .ok-switch{appearance:none;-webkit-appearance:none;position:relative;flex:none;width:44px;height:26px;margin:0;border-radius:13px;background:color-mix(in srgb,var(--ok-fg) 35%,var(--ok-bg));cursor:pointer;transition:background-color .15s}
+${R} .ok-switch::before{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:transform .15s,background-color .15s}
+${R} .ok-switch:checked{background:var(--ok-primary)}
+${R} .ok-switch:checked::before{transform:translateX(18px);background:var(--ok-primary-fg)}
+${R} .ok-switch:disabled{opacity:.6;cursor:not-allowed}
+${R} .ok-check{appearance:auto;width:20px;height:20px;margin:0;accent-color:var(--ok-primary);cursor:pointer}
+${R} .ok-row{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:12px 0;border-top:1px solid var(--ok-border)}
+${R} .ok-services summary{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:500;color:var(--ok-fg);cursor:pointer;list-style:none}
+${R} .ok-services summary::-webkit-details-marker{display:none}
+${R} .ok-services summary svg{width:16px;height:16px;transition:transform .15s}
+${R} .ok-services[open] summary svg{transform:rotate(180deg)}
+${R} .ok-services li{display:flex;justify-content:space-between;gap:12px;margin-top:6px;padding:8px 12px;border-radius:8px;background:var(--ok-surface);font-size:13px}
+${R} .ok-services code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px}
+${R} .ok-tip{position:absolute;padding:6px 10px;border-radius:8px;background:var(--ok-fg);color:var(--ok-bg);font-size:12px;line-height:16px}
+${R} :focus-visible{outline:2px solid var(--ok-ring);outline-offset:2px}
+@media (max-width:479px){${R} .ok-btn{height:48px}${R} .ok-btn--link{height:32px}${R} .ok-actions{flex-direction:column;align-items:stretch}}
+@media (prefers-reduced-motion:reduce){${R} *,${R} *::before,${R} *::after{transition:none!important;animation:none!important}}
+`.trim();
+
+export function injectStyles(doc: Document = document): void {
+  if (doc.getElementById("oknod-styles")) return;
+  const el = doc.createElement("style");
+  el.id = "oknod-styles";
+  el.textContent = CSS;
+  doc.head.appendChild(el);
+}
