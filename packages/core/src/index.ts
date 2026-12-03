@@ -36,7 +36,7 @@ export function init(input: OknodConfig): Oknod {
   const g = globalThis as { __oknod?: Oknod };
   if (g.__oknod) {
     console.warn(
-      "[oknod] init() was called again: the first instance is reused; call init() once at app start.",
+      "[oknod] init() was called again and the new config was ignored: the first instance is reused; call init() once at app start, or reload the page to apply config changes.",
     );
     return g.__oknod;
   }

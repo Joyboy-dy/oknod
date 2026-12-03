@@ -56,8 +56,10 @@ test("429 is queued like a 5xx, 400 is dropped", async () => {
   await createSender("/api", res(429)).send(p);
   expect(queue().length).toBe(1);
   sessionStorage.clear();
+  expect(warn).not.toHaveBeenCalled();
   await createSender("/api", res(400)).send(p);
   expect(queue()).toEqual([]);
+  expect(warn).toHaveBeenCalledTimes(1);
 });
 
 test("enqueue starts at attempts 0, so 3 real tries remain", async () => {
@@ -83,8 +85,12 @@ test("enqueue posts directly when sessionStorage.setItem throws", () => {
       },
     },
   });
-  createSender("/api", f as unknown as typeof fetch).enqueue(p);
-  if (real) Object.defineProperty(globalThis, "sessionStorage", real);
+  try {
+    createSender("/api", f as unknown as typeof fetch).enqueue(p);
+  } finally {
+    if (real) Object.defineProperty(globalThis, "sessionStorage", real);
+    else delete (globalThis as { sessionStorage?: unknown }).sessionStorage;
+  }
   expect(f).toHaveBeenCalledTimes(1);
 });
 

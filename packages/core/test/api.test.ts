@@ -3,6 +3,7 @@ import { afterEach, beforeEach, expect, mock, spyOn, test } from "bun:test";
 import { normalizeConfig } from "../src/config.ts";
 import { startDevWatch } from "../src/dev.ts";
 import { init } from "../src/index.ts";
+import { resetOknod } from "./reset.ts";
 
 const w = window as unknown as Record<string, unknown>;
 const base = {
@@ -21,7 +22,7 @@ const base = {
 let fetchMock: ReturnType<typeof mock>;
 let info: ReturnType<typeof spyOn>;
 const realFetch = globalThis.fetch;
-const reset = () => delete (globalThis as { __oknod?: unknown }).__oknod;
+const reset = resetOknod;
 beforeEach(() => {
   reset();
   document.body.innerHTML = "";
@@ -37,6 +38,7 @@ beforeEach(() => {
   info = spyOn(console, "info").mockImplementation(() => {});
 });
 afterEach(() => {
+  reset();
   globalThis.fetch = realFetch;
   info.mockRestore();
 });
@@ -207,7 +209,7 @@ test("init sends the expected payload; method is carried through", async () => {
   });
 });
 
-test("init is idempotent: same instance, one warning, one proof sent", async () => {
+test("init is idempotent: same instance and store, one warning, one proof sent", async () => {
   const warn = spyOn(console, "warn").mockImplementation(() => {});
   fetchMock = mock(async () => new Response("", { status: 200 }));
   globalThis.fetch = fetchMock as unknown as typeof fetch;
@@ -215,9 +217,12 @@ test("init is idempotent: same instance, one warning, one proof sent", async () 
   const b = init(base);
   expect(b).toBe(a);
   expect(warn).toHaveBeenCalledTimes(1);
-  expect(String(warn.mock.calls[0]?.[0])).toStartWith("[oknod] ");
-  b.acceptAll();
+  expect(String(warn.mock.calls[0]?.[0])).toStartWith(
+    "[oknod] init() was called again and the new config was ignored",
+  );
+  a.acceptAll();
   await Promise.resolve();
+  expect(b.getConsent().analytics).toBe(true);
   const posts = fetchMock.mock.calls.filter((c) =>
     String(c[0]).endsWith("/consent"),
   );
