@@ -1,0 +1,139 @@
+import "./dom.ts";
+import { afterEach, beforeEach, expect, mock, spyOn, test } from "bun:test";
+import { normalizeConfig } from "../src/config.ts";
+import { startDevWatch } from "../src/dev.ts";
+import { init } from "../src/index.ts";
+
+const w = window as unknown as Record<string, unknown>;
+const base = {
+  cookiePolicyVersion: "1",
+  endpoint: "/api",
+  categories: { analytics: {} },
+  services: [
+    {
+      id: "ga",
+      category: "analytics",
+      cookies: ["_ga*"],
+      googleConsentMode: ["analytics_storage" as const],
+    },
+  ],
+};
+let fetchMock: ReturnType<typeof mock>;
+let info: ReturnType<typeof spyOn>;
+const realFetch = globalThis.fetch;
+beforeEach(() => {
+  document.body.innerHTML = "";
+  for (const c of document.cookie.split(";"))
+    document.cookie = `${c.split("=")[0]?.trim()}=; Max-Age=0; Path=/`;
+  sessionStorage.clear();
+  w.__a = undefined;
+  w.gtag = undefined;
+  fetchMock = mock(async () => {
+    throw new Error("offline");
+  });
+  globalThis.fetch = fetchMock as unknown as typeof fetch;
+  info = spyOn(console, "info").mockImplementation(() => {});
+});
+afterEach(() => {
+  globalThis.fetch = realFetch;
+  info.mockRestore();
+});
+
+test("acceptAll writes the cookie, activates scripts and updates gtag even if fetch rejects", () => {
+  document.body.innerHTML = `<script type="text/plain" data-oknod="analytics">window.__a=1</script>`;
+  const gtag = mock(() => {});
+  w.gtag = gtag;
+  init(base).acceptAll();
+  expect(document.cookie).toContain("oknod=");
+  expect(w.__a).toBe(1);
+  expect(gtag).toHaveBeenCalledWith(
+    "consent",
+    "update",
+    expect.objectContaining({ analytics_storage: "granted" }),
+  );
+});
+
+test("withdrawal deletes cookies; reload only if reloadOnWithdraw", () => {
+  const reload = mock(() => {});
+  Object.defineProperty(window.location, "reload", {
+    value: reload,
+    configurable: true,
+  });
+  const o = init(base);
+  o.acceptAll();
+  document.cookie = "_ga_X=1; Path=/";
+  o.rejectAll();
+  expect(document.cookie).not.toContain("_ga_X");
+  expect(reload).not.toHaveBeenCalled();
+  const o2 = init({ ...base, reloadOnWithdraw: true });
+  o2.acceptAll();
+  o2.rejectAll();
+  expect(reload).toHaveBeenCalledTimes(1);
+});
+
+test("no endpoint: one console.info, no fetch", () => {
+  const { endpoint: _, ...c } = base;
+  init(c).acceptAll();
+  expect(info).toHaveBeenCalledTimes(1);
+  expect(fetchMock).not.toHaveBeenCalled();
+});
+
+test("init flushes the queue at start", () => {
+  sessionStorage.setItem(
+    "oknod:queue",
+    JSON.stringify([{ p: { anonymousId: "a" }, attempts: 1 }]),
+  );
+  init(base);
+  expect(fetchMock).toHaveBeenCalledTimes(1);
+});
+
+test("on() routes change, open-preferences and categories", () => {
+  const o = init(base);
+  const ch = mock(() => {});
+  const op = mock(() => {});
+  const an = mock(() => {});
+  const offs = [
+    o.on("change", ch),
+    o.on("open-preferences", op),
+    o.on("analytics", an),
+  ];
+  o.openPreferences();
+  o.acceptAll();
+  expect([
+    ch.mock.calls.length,
+    op.mock.calls.length,
+    an.mock.calls.length,
+  ]).toEqual([1, 1, 1]);
+  for (const off of offs) expect(typeof off).toBe("function");
+});
+
+test("identify posts with credentials and never throws", async () => {
+  await init(base).identify();
+  const [url, opts] = fetchMock.mock.calls.at(-1) as unknown as [
+    string,
+    RequestInit,
+  ];
+  expect(url).toBe("/api/identify");
+  expect(opts.credentials).toBe("include");
+});
+
+test("startDevWatch warns once per undeclared cookie and for foreign scripts", async () => {
+  const warn = spyOn(console, "warn").mockImplementation(() => {});
+  const stop = startDevWatch(normalizeConfig(base), 10);
+  document.cookie = "_hj=1; Path=/";
+  document.cookie = "_ga_ok=1; Path=/";
+  const s = document.createElement("script");
+  s.type = "text/plain"; // keeps happy-dom from fetching
+  s.src = "https://cdn.other.com/x.js";
+  document.body.append(s);
+  await new Promise((r) => setTimeout(r, 60));
+  stop();
+  const msgs = warn.mock.calls.map((c) => String(c[0]));
+  warn.mockRestore();
+  expect(
+    msgs.filter((m) => m.includes("_hj") && m.includes("npx oknod scan"))
+      .length,
+  ).toBe(1);
+  expect(msgs.some((m) => m.includes("_ga_ok"))).toBe(false);
+  expect(msgs.some((m) => m.includes("cdn.other.com"))).toBe(true);
+});

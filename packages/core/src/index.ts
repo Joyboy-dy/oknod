@@ -1,3 +1,89 @@
+import { normalizeConfig, type OknodConfig } from "./config.ts";
+import { activateScripts, deleteCookies, onCategory } from "./gate.ts";
+import { gcmUpdate } from "./gcm.ts";
+import { type ConsentPayload, createSender } from "./sender.ts";
+import { type ConsentStatus, createConsentStore } from "./state.ts";
+
 export * from "./config.ts";
 export * from "./gate.ts";
 export * from "./gcm.ts";
+export type { ConsentPayload } from "./sender.ts";
+export type { ConsentStatus } from "./state.ts";
+
+export interface Oknod {
+  getConsent(): Record<string, boolean>;
+  status(): ConsentStatus;
+  acceptAll(): void;
+  rejectAll(): void;
+  set(c: Record<string, boolean>): void;
+  // biome-ignore lint/suspicious/noExplicitAny: callback shape depends on the event
+  on(categoryOrChange: string, cb: (...a: any[]) => void): () => void;
+  openPreferences(): void;
+  identify(): Promise<void>;
+}
+
+export function init(input: OknodConfig): Oknod {
+  const config = normalizeConfig(input);
+  const store = createConsentStore(config);
+  const sender = createSender(config.endpoint);
+  const open = new Set<() => void>();
+  const apply = (granted: Record<string, boolean>) => {
+    activateScripts(granted);
+    const g = (window as unknown as { gtag?: unknown }).gtag;
+    if (typeof g === "function")
+      g("consent", "update", gcmUpdate(granted, config.services));
+  };
+  void sender.flush();
+  if (!config.endpoint)
+    console.info(
+      "oknod: no endpoint configured, consent proofs will not be recorded.",
+    );
+  let prev = store.get();
+  if (store.status() === "decided") apply(prev);
+  store.on("change", (choices, action, method) => {
+    apply(choices);
+    const out = config.services.filter(
+      (s) => prev[s.category] && !choices[s.category],
+    );
+    prev = choices;
+    if (out.length) {
+      deleteCookies(out.flatMap((s) => s.cookies ?? []));
+      if (config.reloadOnWithdraw) location.reload();
+    }
+    void sender.send({
+      anonymousId: store.anonymousId(),
+      action: action as ConsentPayload["action"],
+      method: method as ConsentPayload["method"],
+      choices,
+      policyVersion: config.cookiePolicyVersion,
+      locale: config.locale,
+    });
+  });
+  return {
+    getConsent: store.get,
+    status: store.status,
+    acceptAll: () => store.acceptAll("api"),
+    rejectAll: () => store.rejectAll("api"),
+    set: (c) => store.set(c, "custom", "api"),
+    on(name, cb) {
+      if (name === "change") return store.on("change", cb);
+      if (name === "open-preferences") {
+        open.add(cb);
+        return () => open.delete(cb);
+      }
+      return onCategory(store, name, cb);
+    },
+    openPreferences: () => {
+      for (const cb of [...open]) cb();
+    },
+    async identify() {
+      if (!config.endpoint) return;
+      try {
+        await fetch(`${config.endpoint}/identify`, {
+          method: "POST",
+          credentials: "include",
+        });
+      } catch {}
+    },
+  };
+}
