@@ -1,0 +1,23 @@
+// Copy this model into your schema.prisma.
+// On PostgreSQL, `@db.Timestamptz(3)` is recommended on createdAt.
+model OknodProof {
+  id              String   @id
+  kind            String
+  subjectId       String   @map("subject_id")
+  subjectType     String   @map("subject_type")
+  documentId      String   @map("document_id")
+  documentVersion String   @map("document_version")
+  documentHash    String?  @map("document_hash")
+  action          String
+  choices         Json?
+  method          String
+  locale          String?
+  userAgent       String?  @map("user_agent")
+  ipHash          String?  @map("ip_hash")
+  createdAt       DateTime @map("created_at")
+  keyId           String   @map("key_id")
+  signature       String
+
+  @@index([subjectId, documentId, createdAt], map: "oknod_proofs_subject_doc_created")
+  @@map("oknod_proofs")
+}

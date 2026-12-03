@@ -1,0 +1,24 @@
+{
+  "name": "@oknod/prisma",
+  "version": "0.0.0",
+  "type": "module",
+  "license": "MIT",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./schema.prisma": "./schema.prisma"
+  },
+  "files": [
+    "dist",
+    "schema.prisma"
+  ],
+  "scripts": {
+    "build": "tsdown src/index.ts --format esm --dts --no-fixed-extension",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@oknod/server": "workspace:*"
+  }
+}

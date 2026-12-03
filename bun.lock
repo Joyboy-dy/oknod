@@ -30,6 +30,13 @@
         "drizzle-orm": ">=0.36",
       },
     },
+    "packages/prisma": {
+      "name": "@oknod/prisma",
+      "version": "0.0.0",
+      "dependencies": {
+        "@oknod/server": "workspace:*",
+      },
+    },
     "packages/server": {
       "name": "@oknod/server",
       "version": "0.0.0",
@@ -66,6 +73,8 @@
     "@oknod/core": ["@oknod/core@workspace:packages/core"],
 
     "@oknod/drizzle": ["@oknod/drizzle@workspace:packages/drizzle"],
+
+    "@oknod/prisma": ["@oknod/prisma@workspace:packages/prisma"],
 
     "@oknod/server": ["@oknod/server@workspace:packages/server"],
 
