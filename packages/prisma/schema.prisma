@@ -1,4 +1,7 @@
 // Copy this model into your schema.prisma.
+// The generated client must expose this model as `OknodProof` (prisma.oknodProof).
+// On MySQL, String is VARCHAR(191): add `@db.Text` to userAgent and signature.
+// On SQLite, Json needs Prisma >= 6.2.
 // On PostgreSQL, `@db.Timestamptz(3)` is recommended on createdAt.
 model OknodProof {
   id              String   @id

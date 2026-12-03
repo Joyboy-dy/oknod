@@ -1,15 +1,36 @@
+import { describe, expect, test } from "bun:test";
 import { runStorageContract } from "@oknod/server/testing";
 import { prismaStorage } from "../src/index.ts";
 
 type Row = Record<string, unknown> & { id: string; createdAt: Date };
 
+const FIELDS = [
+  "id",
+  "kind",
+  "subjectId",
+  "subjectType",
+  "documentId",
+  "documentVersion",
+  "documentHash",
+  "action",
+  "choices",
+  "method",
+  "locale",
+  "userAgent",
+  "ipHash",
+  "createdAt",
+  "keyId",
+  "signature",
+];
+
 // In-memory stand-in for the generated Prisma client (Date createdAt, null choices).
+// It honours the query shape: a wrong where/orderBy/take in the adapter must fail.
 function fakePrisma() {
   const rows: Row[] = [];
+  // Fresh objects each time, like real Prisma (Json is not shared by reference).
   const copy = (r: Row) => ({
-    ...r,
-    createdAt: new Date(r.createdAt),
-    choices: r.choices ?? null,
+    ...structuredClone(r),
+    choices: structuredClone(r.choices ?? null),
   });
   return {
     oknodProof: {
@@ -17,25 +38,49 @@ function fakePrisma() {
         // Real Prisma rejects a plain null for a nullable Json field.
         if (data.choices === null)
           throw new Error("choices: use Prisma.JsonNull");
-        const row = { ...data, createdAt: new Date(data.createdAt) };
+        const row = structuredClone({
+          ...data,
+          createdAt: new Date(data.createdAt),
+        });
         rows.push(row);
         return copy(row);
       },
       async findMany(a: {
         where: Record<string, unknown>;
-        orderBy: { createdAt?: "desc"; id?: "desc" }[];
-        take: number;
+        orderBy: unknown;
+        take: unknown;
       }) {
-        const cmp = (x: string | number, y: string | number) =>
-          x < y ? -1 : x > y ? 1 : 0;
+        for (const k of Object.keys(a.where))
+          if (!FIELDS.includes(k))
+            throw new Error(`unknown field in where: ${k}`);
+        if (!Number.isInteger(a.take) || (a.take as number) <= 0)
+          throw new Error("take must be a positive integer");
+        if (!Array.isArray(a.orderBy))
+          throw new Error("orderBy must be an array");
+        const order = a.orderBy.map((o: unknown) => {
+          const e = o && typeof o === "object" ? Object.entries(o) : [];
+          const [k = "", d] = e[0] ?? [];
+          if (
+            e.length !== 1 ||
+            !FIELDS.includes(k) ||
+            (d !== "asc" && d !== "desc")
+          )
+            throw new Error(`bad orderBy entry: ${JSON.stringify(o)}`);
+          return [k, d === "asc" ? 1 : -1] as const;
+        });
+        const val = (v: unknown) =>
+          v instanceof Date ? v.getTime() : (v as string | number);
         return rows
           .filter((r) => Object.entries(a.where).every(([k, v]) => r[k] === v))
-          .sort(
-            (x, y) =>
-              cmp(y.createdAt.getTime(), x.createdAt.getTime()) ||
-              cmp(y.id, x.id),
-          )
-          .slice(0, a.take)
+          .sort((x, y) => {
+            for (const [k, dir] of order) {
+              const xv = val(x[k]);
+              const yv = val(y[k]);
+              if (xv !== yv) return (xv < yv ? -1 : 1) * dir;
+            }
+            return 0;
+          })
+          .slice(0, a.take as number)
           .map(copy);
       },
     },
@@ -43,3 +88,12 @@ function fakePrisma() {
 }
 
 runStorageContract("prisma-fake", async () => prismaStorage(fakePrisma()));
+
+describe("prismaStorage safety", () => {
+  test("list rejects an empty or missing subjectId", async () => {
+    const st = prismaStorage(fakePrisma());
+    // biome-ignore lint/suspicious/noExplicitAny: deliberately invalid input
+    await expect(st.list({ subjectId: undefined as any })).rejects.toThrow();
+    await expect(st.list({ subjectId: "" })).rejects.toThrow();
+  });
+});
