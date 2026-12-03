@@ -83,16 +83,28 @@ try {
     ),
     "Fermer sans enregistrer",
   );
-  const sum = () =>
-    page.locator("oknod-preferences summary").first().textContent();
-  await page.waitForTimeout(300);
-  assert.equal((await sum())?.trim(), "Voir les 2 services");
+  const sumIs = (text: string) =>
+    page.waitForFunction(
+      (x) =>
+        document
+          .querySelector("oknod-preferences summary")
+          ?.textContent?.trim() === x,
+      text,
+      { timeout: 3000 },
+    );
+  await sumIs("Voir les 2 services");
   await page.click("oknod-preferences summary");
-  await page.waitForTimeout(150);
-  assert.equal((await sum())?.trim(), "Masquer les 2 services");
+  await sumIs("Masquer les 2 services");
   await page.click("oknod-preferences summary");
-  await page.waitForTimeout(150);
-  assert.equal((await sum())?.trim(), "Voir les 2 services");
+  await sumIs("Voir les 2 services");
+  // The dialog must not be blanked after opening: short poll, not a fixed wait.
+  await page.waitForFunction(
+    () =>
+      !!document.querySelector("oknod-preferences dialog[open] h2")
+        ?.textContent,
+    undefined,
+    { timeout: 1000 },
+  );
   await page.keyboard.press("Escape");
   assert.equal(await prefsOpen(), false, "Escape closes preferences");
   assert.equal(await bannerOpen(), true, "C stays open");

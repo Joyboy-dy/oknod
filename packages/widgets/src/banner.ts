@@ -5,6 +5,7 @@ import { definePreferences } from "./preferences.ts";
 import { injectStyles } from "./styles.ts";
 import { categoryText, type TextKey, t } from "./texts.ts";
 import { applyTheme, resolveTheme } from "./theme.ts";
+import { defineTrigger } from "./trigger.ts";
 
 let bound: Oknod | undefined;
 const warned = new WeakSet<NormalizedConfig>();
@@ -120,6 +121,7 @@ class OknodBanner extends Base {
 export function defineWidgets(oknod: Oknod): void {
   bound = oknod;
   definePreferences(oknod);
+  defineTrigger(oknod);
   if (!customElements.get("oknod-banner"))
     customElements.define("oknod-banner", OknodBanner);
 }
@@ -151,7 +153,10 @@ export function mountWidgets(
     if (oknod.status() === "unknown")
       add("oknod-banner", { variant, position });
     add("oknod-preferences");
-    if (opts.trigger !== false) add("oknod-trigger");
+    if (opts.trigger !== false)
+      add("oknod-trigger", {
+        position: position === "bottom-right" ? "bottom-right" : "bottom-left",
+      });
   };
   const idle = (globalThis as { requestIdleCallback?: (f: () => void) => void })
     .requestIdleCallback;

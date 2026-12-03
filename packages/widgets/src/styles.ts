@@ -54,6 +54,13 @@ ${R} .ok-services ul{margin-top:2px}
 ${R} .ok-services li{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr) auto;align-items:baseline;gap:12px;overflow-wrap:anywhere;margin-top:6px;padding:8px 12px;border-radius:8px;background:var(--ok-surface);font-size:13px}
 ${R} .ok-services code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px}
 ${R} .ok-tip{position:absolute;padding:6px 10px;border-radius:8px;background:var(--ok-fg);color:var(--ok-bg);font-size:12px;line-height:16px}
+${R}.ok-trigger-box{position:fixed;bottom:20px;left:20px;z-index:2147482000;background:transparent}
+${R}.ok-trigger-box--right{left:auto;right:20px}
+${R} .ok-trigger{border:1px solid var(--ok-border);border-radius:50%;background:var(--ok-bg);box-shadow:0 4px 14px rgba(0,0,0,.10)}
+${R} .ok-trigger svg{width:20px;height:20px}
+${R}.ok-trigger-box .ok-tip{display:none;bottom:calc(100% + 8px);left:0;white-space:nowrap;pointer-events:none}
+${R}.ok-trigger-box--right .ok-tip{left:auto;right:0}
+${R} .ok-trigger:hover+.ok-tip,${R} .ok-trigger:focus-visible+.ok-tip{display:block}
 ${R}.ok-dialog--p{width:min(600px,calc(100vw - 32px));max-height:min(720px,calc(100vh - 32px));padding:0;overflow:hidden}
 ${R}.ok-dialog--p[open]{display:flex;flex-direction:column}
 ${R} .ok-prefs-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 12px 12px 24px;border-bottom:1px solid var(--ok-border)}

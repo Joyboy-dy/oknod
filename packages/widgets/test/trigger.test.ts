@@ -1,0 +1,132 @@
+import "./dom";
+import { afterEach, beforeEach, expect, mock, spyOn, test } from "bun:test";
+import { init, type OknodConfig } from "@oknod/core";
+import { mountWidgets } from "../src/banner.ts";
+import { CSS } from "../src/styles.ts";
+import { resetOknod } from "./reset.ts";
+
+const w = window as unknown as Record<string, unknown>;
+const cfg: OknodConfig = {
+  cookiePolicyVersion: "1",
+  endpoint: "/api",
+  privacyPolicyUrl: "/privacy",
+  categories: { analytics: {} },
+  services: [{ id: "ga", category: "analytics" }],
+};
+const realFetch = globalThis.fetch;
+let info: ReturnType<typeof spyOn>;
+
+beforeEach(() => {
+  resetOknod();
+  document.body.innerHTML = "";
+  for (const c of document.cookie.split(";"))
+    document.cookie = `${c.split("=")[0]?.trim()}=; Max-Age=0; Path=/`;
+  globalThis.fetch = mock(
+    async () => new Response("{}"),
+  ) as unknown as typeof fetch;
+  w.requestIdleCallback = (f: () => void) => {
+    f();
+    return 0;
+  };
+  info = spyOn(console, "info").mockImplementation(() => {});
+});
+afterEach(() => {
+  resetOknod();
+  globalThis.fetch = realFetch;
+  info.mockRestore();
+});
+
+const mount = (position?: string) => {
+  const o = init(cfg);
+  mountWidgets(o, { position });
+  return o;
+};
+const trig = () => document.querySelector("oknod-trigger") as HTMLElement;
+const button = () => trig().querySelector("button") as HTMLButtonElement;
+
+test("hidden for a new visitor: nothing rendered, no focusable element", () => {
+  mount();
+  expect(trig()).not.toBeNull();
+  expect(trig().querySelector("button")).toBeNull();
+});
+
+test("appears right after the first choice, with aria-label and a described tooltip", () => {
+  const o = mount();
+  o.rejectAll("banner");
+  expect(button().getAttribute("aria-label")).toBe("Gérer les cookies");
+  expect(button().type).toBe("button");
+  const tip = trig().querySelector("[role=tooltip]") as HTMLElement;
+  expect(tip.textContent).toBe("Gérer les cookies");
+  expect(tip.id).not.toBe("");
+  expect(button().getAttribute("aria-describedby")).toBe(tip.id);
+});
+
+test("visible at once for a returning visitor", () => {
+  init(cfg).acceptAll("banner");
+  resetOknod();
+  mount();
+  expect(button()).not.toBeNull();
+});
+
+test("click opens preferences", () => {
+  const o = mount();
+  o.rejectAll("banner");
+  const cb = mock(() => {});
+  o.on("open-preferences", cb);
+  button().click();
+  expect(cb).toHaveBeenCalledTimes(1);
+});
+
+test("position: bottom-right only when asked, bottom-left otherwise", () => {
+  const o = mount("bottom-right");
+  o.acceptAll("banner");
+  expect(
+    trig().firstElementChild?.classList.contains("ok-trigger-box--right"),
+  ).toBe(true);
+  resetOknod();
+  document.body.innerHTML = "";
+  mount("top").acceptAll("banner");
+  expect(
+    trig().firstElementChild?.classList.contains("ok-trigger-box--right"),
+  ).toBe(false);
+});
+
+test("reconnect does not double the click listener or the subscription", () => {
+  const o = mount();
+  const el = trig();
+  el.remove();
+  document.body.appendChild(el);
+  el.remove();
+  document.body.appendChild(el);
+  o.rejectAll("banner");
+  const cb = mock(() => {});
+  o.on("open-preferences", cb);
+  button().click();
+  expect(cb).toHaveBeenCalledTimes(1);
+  expect(el.querySelectorAll("button").length).toBe(1);
+});
+
+test("a later change keeps the same button, so focus restore still works", () => {
+  const o = mount();
+  o.rejectAll("banner");
+  const b = button();
+  o.acceptAll("preferences");
+  expect(button()).toBe(b);
+});
+
+test("CSS: fixed trigger under the dialogs, tooltip on hover and focus-visible only", () => {
+  expect(CSS).toMatch(
+    /\.ok-root\.ok-trigger-box\{position:fixed;[^}]*bottom:20px;left:20px/,
+  );
+  expect(CSS).toContain(".ok-trigger-box--right");
+  expect(CSS).toMatch(
+    /\.ok-root \.ok-trigger\{[^}]*border:1px solid var\(--ok-border\)/,
+  );
+  expect(CSS).toContain("box-shadow:0 4px 14px rgba(0,0,0,.10)");
+  expect(CSS).toMatch(/\.ok-root\.ok-trigger-box \.ok-tip\{[^}]*display:none/);
+  expect(CSS).toContain(".ok-trigger:focus-visible+.ok-tip");
+  expect(CSS).toContain(".ok-trigger:hover+.ok-tip");
+  const z = Number(CSS.match(/\.ok-trigger-box\{[^}]*z-index:(\d+)/)?.[1]);
+  expect(z).toBeGreaterThan(0);
+  expect(z).toBeLessThan(2147483000);
+});

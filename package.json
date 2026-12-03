@@ -14,7 +14,7 @@
   "scripts": {
     "test": "bun run --filter @oknod/core build && bun run --filter @oknod/server build && bun test packages/core packages/widgets && bun test packages/server packages/drizzle packages/prisma",
     "check": "bun run --filter @oknod/core build && bun run --filter @oknod/server build && biome check . && bun run --filter '*' typecheck",
-    "test:e2e": "node ./packages/widgets/e2e/styles.e2e.ts && node ./packages/widgets/e2e/banner.e2e.ts && node ./packages/widgets/e2e/preferences.e2e.ts",
+    "test:e2e": "node ./packages/widgets/e2e/styles.e2e.ts && node ./packages/widgets/e2e/banner.e2e.ts && node ./packages/widgets/e2e/preferences.e2e.ts && node ./packages/widgets/e2e/trigger.e2e.ts",
     "build": "bun run --filter '*' build"
   },
   "devDependencies": {
