@@ -25,7 +25,9 @@ export function decodeToken(token: string): AcceptanceToken {
     if (!t || !Array.isArray(t.d)) throw 0;
     return t;
   } catch {
-    throw new OknodBadRequest("malformed token");
+    throw new OknodBadRequest(
+      "[oknod] the acceptance token is malformed: pass the oknod_acceptance form value unchanged, or build it with encodeAcceptanceToken.",
+    );
   }
 }
 

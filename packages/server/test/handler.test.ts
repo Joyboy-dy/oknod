@@ -1,4 +1,4 @@
-import { beforeEach, expect, test } from "bun:test";
+import { beforeEach, expect, spyOn, test } from "bun:test";
 import {
   createOknodServer,
   encodeAcceptanceToken,
@@ -171,9 +171,23 @@ test("500 when storage throws, no leak", async () => {
       list: async () => [],
     },
   });
+  const log = spyOn(console, "error").mockImplementation(() => {});
   const r = await post("/consent", consent);
   expect(r.status).toBe(500);
   expect(await r.text()).toBe('{"error":"internal"}');
+  // the cause goes to the server log only, with what to check
+  expect(log).toHaveBeenCalledTimes(1);
+  expect(String(log.mock.calls[0]?.[0])).toMatch(
+    /^\[oknod\] POST .*secret db details.*: check that the oknod_proofs table exists/,
+  );
+  log.mockRestore();
+});
+
+test("a missing or invalid signing key fails with an [oknod] error", async () => {
+  for (const signingKey of [undefined as unknown as string, "", "not-a-key"])
+    await expect(make({ signingKey })).rejects.toThrow(
+      /^\[oknod\] .*OKNOD_SIGNING_KEY/,
+    );
 });
 
 const cookie = (c: object) =>

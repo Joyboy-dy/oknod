@@ -182,9 +182,10 @@ test("startDevWatch warns once per undeclared cookie and for foreign scripts", a
   const msgs = warn.mock.calls.map((c) => String(c[0]));
   warn.mockRestore();
   expect(
-    msgs.filter((m) => m.includes("_hj") && m.includes("npx oknod scan"))
+    msgs.filter((m) => m.includes("_hj") && m.includes("services[].cookies"))
       .length,
   ).toBe(1);
+  expect(msgs.every((m) => m.startsWith("[oknod] "))).toBe(true);
   expect(msgs.some((m) => m.includes("_ga_ok"))).toBe(false);
   expect(msgs.some((m) => m.includes("cdn.other.com"))).toBe(true);
 });

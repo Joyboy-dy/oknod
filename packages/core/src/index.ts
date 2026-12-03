@@ -58,7 +58,7 @@ function create(input: OknodConfig): Oknod {
   void sender.flush();
   if (!config.endpoint)
     console.info(
-      "oknod: no endpoint configured, consent proofs will not be recorded.",
+      '[oknod] no endpoint is configured, so consent proofs are not recorded: set endpoint (for example "/api/oknod") to record them, or ignore this on a site without a backend.',
     );
   let prev = store.get();
   if (store.status() === "decided") apply(prev);

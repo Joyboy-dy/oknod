@@ -57,27 +57,35 @@ export class OknodConfigError extends Error {
 }
 
 const fail = (m: string): never => {
-  throw new OknodConfigError(m);
+  throw new OknodConfigError(`[oknod] ${m}`);
 };
 
 export function normalizeConfig(input: OknodConfig): NormalizedConfig {
   const v = input.cookiePolicyVersion;
   if (typeof v !== "string" || !v)
-    fail("cookiePolicyVersion must be a non-empty string");
+    fail(
+      'cookiePolicyVersion is missing or empty: set it to a non-empty string such as "2026-12-01".',
+    );
   const age = input.consentMaxAgeDays ?? 390;
   if (!Number.isInteger(age) || age < 1 || age > 395)
-    fail("consentMaxAgeDays must be an integer between 1 and 395");
+    fail(
+      "consentMaxAgeDays is not an integer between 1 and 395: remove it to use the default (390) or set a whole number of days up to 395.",
+    );
   if (
     input.locale !== undefined &&
     input.locale !== "fr" &&
     input.locale !== "en"
   )
-    fail('locale must be "fr" or "en"');
+    fail(
+      'locale is not "fr" or "en": set "fr" or "en", and replace any string through texts.',
+    );
   if (
     input.widget &&
     !["banner", "corner", "modal"].includes(input.widget.variant)
   )
-    fail("widget.variant must be banner, corner or modal");
+    fail(
+      'widget.variant is not "banner", "corner" or "modal": use one of these three values.',
+    );
   const categories = {
     ...input.categories,
     necessary: { ...input.categories?.necessary, required: true as const },
@@ -85,15 +93,19 @@ export function normalizeConfig(input: OknodConfig): NormalizedConfig {
   for (const s of input.services ?? [])
     if (!Object.hasOwn(categories, s.category))
       fail(
-        `services.${s.id}.category "${s.category}" is not a declared category`,
+        `services.${s.id}.category "${s.category}" is not a declared category: add "${s.category}" to categories, or fix the service's category.`,
       );
   const docs: [string, NormalizedConfig["documents"][string]][] = [];
   for (const [k, d] of Object.entries(input.documents ?? {})) {
     if (typeof d?.version !== "string" || !d.version)
-      fail(`documents.${k}.version must be a non-empty string`);
+      fail(
+        `documents.${k}.version is missing or empty: set a non-empty version string, and bump it whenever the document changes.`,
+      );
     const type = d.type ?? "legal";
     if (type !== "legal" && type !== "marketing")
-      fail(`documents.${k}.type must be "legal" or "marketing"`);
+      fail(
+        `documents.${k}.type is not "legal" or "marketing": use "legal" (the default) or "marketing" for an opt-in such as a newsletter.`,
+      );
     docs.push([k, { ...d, type }]);
   }
   // fromEntries defines own keys, so "__proto__" cannot hit the prototype

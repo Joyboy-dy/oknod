@@ -26,7 +26,9 @@ export function prismaStorage(prisma: PrismaLike): OknodStorage {
     async list({ subjectId, documentId, subjectType, limit }) {
       // Prisma treats `undefined` as "no filter": never fall through to all subjects.
       if (typeof subjectId !== "string" || subjectId === "")
-        throw new Error("oknod: subjectId must be a non-empty string");
+        throw new Error(
+          "[oknod] subjectId is empty or not a string: pass the user id as a non-empty string, for example String(user.id).",
+        );
       const rows = await prisma.oknodProof.findMany({
         where: {
           subjectId,

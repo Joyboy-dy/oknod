@@ -48,7 +48,7 @@ export function createSender(
       if (r.status >= 500 || r.status === 429) return false;
       if (!r.ok)
         console.warn(
-          `[oknod] proof rejected (${r.status}) and dropped: check the endpoint and the payload.`,
+          `[oknod] the server rejected a consent proof with HTTP ${r.status} and it was dropped: read the error in the response (409 means the browser and server configs differ, so import the same config on both sides).`,
         );
       return true;
     } catch {
@@ -70,7 +70,7 @@ export function createSender(
         if (await post(it.p)) continue;
         if (++it.attempts >= 3)
           console.warn(
-            "[oknod] proof dropped after 3 failed attempts: check that the endpoint is reachable.",
+            `[oknod] a consent proof was dropped after 3 failed attempts: check that POST ${endpoint}/consent is reachable and answers 201.`,
           );
         else left.push(it);
       }

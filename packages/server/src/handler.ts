@@ -140,7 +140,9 @@ export async function createOknodServer(
       (t.m !== "checkbox" && t.m !== "implicit_continue") ||
       (t.l !== undefined && (typeof t.l !== "string" || t.l.length > 16))
     )
-      throw new OknodBadRequest("invalid token");
+      throw new OknodBadRequest(
+        "[oknod] the acceptance token is invalid (1 to 20 documents, method checkbox or implicit_continue, locale up to 16 characters): build it with encodeAcceptanceToken.",
+      );
     const seen = new Set<string>();
     for (const e of t.d) {
       const [id, version] = Array.isArray(e) ? e : [];
@@ -150,19 +152,28 @@ export async function createOknodServer(
         !Object.hasOwn(config.documents, id) ||
         seen.has(id)
       )
-        throw new OknodBadRequest("invalid document");
+        throw new OknodBadRequest(
+          "[oknod] the acceptance token lists an unknown or repeated document: declare every document in the config shared by the browser and the server, and list each one once.",
+        );
       seen.add(id);
       const doc = config.documents[id];
-      if (doc?.version !== version) throw new OknodVersionMismatch(id);
+      if (doc?.version !== version)
+        throw new OknodVersionMismatch(
+          `[oknod] document "${id}" has version "${version}" in the token but "${doc?.version}" on the server: import the same config in the browser and the server, then reload the page.`,
+        );
       if (doc.type === "marketing" && t.m === "implicit_continue")
-        throw new OknodMethodNotAllowed(id);
+        throw new OknodMethodNotAllowed(
+          `[oknod] marketing document "${id}" cannot be accepted implicitly: give it its own optional checkbox (mode "checkbox").`,
+        );
     }
     // Spec §8: marketing consent is its own box, never bundled with another document.
     if (
       t.d.length > 1 &&
       t.d.some((e) => config.documents[e[0]]?.type === "marketing")
     )
-      throw new OknodBadRequest("marketing must be accepted separately");
+      throw new OknodBadRequest(
+        "[oknod] a marketing document shares a token with other documents: give it its own optional checkbox, so it gets its own token.",
+      );
     // Append-only, no rollback: a storage failure part-way can leave earlier entries stored.
     const out: Proof[] = [];
     for (const [id, version] of t.d)
@@ -368,7 +379,11 @@ export async function createOknodServer(
           route === "/keys" ? null : (await o.getSubject?.(req)) || null;
         return await r[1](req, user);
       } catch (e) {
-        return e instanceof Response ? e : err(500, "internal");
+        if (e instanceof Response) return e;
+        console.error(
+          `[oknod] ${req.method} ${req.url} failed with ${e}: check that the oknod_proofs table exists (run the migration) and that getSubject and the storage do not throw.`,
+        );
+        return err(500, "internal");
       }
     },
     recordAcceptance,

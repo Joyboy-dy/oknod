@@ -40,12 +40,19 @@ export async function generateKeyPair(): Promise<{
 export async function importSigningKey(
   pkcs8Base64: string,
 ): Promise<SigningKey> {
-  const pkcs8 = unb64(pkcs8Base64);
   const algo = { name: "Ed25519" };
-  // WebCrypto cannot derive the public key from PKCS8: go through the JWK `x`.
-  const tmp = await crypto.subtle.importKey("pkcs8", pkcs8, algo, true, [
-    "sign",
-  ]);
+  let pkcs8: Uint8Array<ArrayBuffer>;
+  let tmp: CryptoKey;
+  try {
+    pkcs8 = unb64(pkcs8Base64);
+    // WebCrypto cannot derive the public key from PKCS8: go through the JWK `x`.
+    tmp = await crypto.subtle.importKey("pkcs8", pkcs8, algo, true, ["sign"]);
+  } catch (cause) {
+    throw new Error(
+      "[oknod] the signing key is missing or is not an Ed25519 PKCS8 key in base64: set OKNOD_SIGNING_KEY to the privateKeyPkcs8 printed by generateKeyPair().",
+      { cause },
+    );
+  }
   const { x } = await crypto.subtle.exportKey("jwk", tmp);
   const pub = await crypto.subtle.importKey(
     "jwk",

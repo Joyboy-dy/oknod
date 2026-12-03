@@ -28,7 +28,7 @@ export async function hashDocuments(
         text = await readFile(doc.source);
       } catch (e) {
         throw new Error(
-          `oknod: cannot read source "${doc.source}" for document "${id}"`,
+          `[oknod] cannot read source "${doc.source}" for document "${id}": fix the path (it resolves against the process working directory), or pass the document as text instead.`,
           { cause: e },
         );
       }

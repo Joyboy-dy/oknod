@@ -59,7 +59,7 @@ export function createConsentStore(
         cb(get(), action, method);
       } catch (e) {
         console.error(
-          `[oknod] a "change" listener threw: ${e}; fix the listener, other listeners still ran.`,
+          `[oknod] a "change" listener threw (${e}): fix that listener; the other listeners still ran.`,
         );
       }
   };

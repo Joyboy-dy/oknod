@@ -16,7 +16,7 @@ export function startDevWatch(
   const warn = (key: string, msg: string) => {
     if (seen.has(key)) return;
     seen.add(key);
-    console.warn(msg);
+    console.warn(`[oknod] ${msg}`);
   };
   const poll = () => {
     for (const part of document.cookie.split(";")) {
@@ -24,7 +24,7 @@ export function startDevWatch(
       if (n && !ok(n))
         warn(
           `c:${n}`,
-          `oknod: undeclared cookie "${n}". Run \`npx oknod scan\` to find its source.`,
+          `undeclared cookie "${n}": list it in services[].cookies of the service that sets it (a service in "necessary" for your own session cookies).`,
         );
     }
   };
@@ -38,7 +38,7 @@ export function startDevWatch(
           if (new URL(s.src, location.href).host !== location.host)
             warn(
               `s:${s.src}`,
-              `oknod: third-party script not gated: ${s.src}. Run \`npx oknod scan\`.`,
+              `third-party script ${s.src} is not gated: give its tag type="text/plain" and data-oknod="<category>" so it waits for consent.`,
             );
         } catch {}
       }
