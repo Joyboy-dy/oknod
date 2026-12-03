@@ -2,7 +2,11 @@ import { normalizeConfig, type OknodConfig } from "./config.ts";
 import { activateScripts, deleteCookies, onCategory } from "./gate.ts";
 import { gcmUpdate } from "./gcm.ts";
 import { type ConsentPayload, createSender } from "./sender.ts";
-import { type ConsentStatus, createConsentStore } from "./state.ts";
+import {
+  type ConsentMethod,
+  type ConsentStatus,
+  createConsentStore,
+} from "./state.ts";
 
 export * from "./config.ts";
 export * from "./gate.ts";
@@ -13,9 +17,9 @@ export type { ConsentStatus } from "./state.ts";
 export interface Oknod {
   getConsent(): Record<string, boolean>;
   status(): ConsentStatus;
-  acceptAll(): void;
-  rejectAll(): void;
-  set(c: Record<string, boolean>): void;
+  acceptAll(method?: ConsentMethod): void;
+  rejectAll(method?: ConsentMethod): void;
+  set(c: Record<string, boolean>, method?: ConsentMethod): void;
   // biome-ignore lint/suspicious/noExplicitAny: callback shape depends on the event
   on(categoryOrChange: string, cb: (...a: any[]) => void): () => void;
   openPreferences(): void;
@@ -62,9 +66,9 @@ export function init(input: OknodConfig): Oknod {
   return {
     getConsent: store.get,
     status: store.status,
-    acceptAll: () => store.acceptAll("api"),
-    rejectAll: () => store.rejectAll("api"),
-    set: (c) => store.set(c, "custom", "api"),
+    acceptAll: (m = "api") => store.acceptAll(m),
+    rejectAll: (m = "api") => store.rejectAll(m),
+    set: (c, m = "api") => store.set(c, "custom", m),
     on(name, cb) {
       if (name === "change") return store.on("change", cb);
       if (name === "open-preferences") {

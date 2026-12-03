@@ -137,3 +137,23 @@ test("startDevWatch warns once per undeclared cookie and for foreign scripts", a
   expect(msgs.some((m) => m.includes("_ga_ok"))).toBe(false);
   expect(msgs.some((m) => m.includes("cdn.other.com"))).toBe(true);
 });
+
+test("init sends the expected payload; method is carried through", async () => {
+  const f = mock(async () => new Response("", { status: 200 }));
+  globalThis.fetch = f as unknown as typeof fetch;
+  init({ ...base, locale: "en" }).acceptAll("banner");
+  const call = f.mock.calls.find((c) =>
+    String(c[0]).endsWith("/consent"),
+  ) as unknown as [string, RequestInit];
+  const body = JSON.parse(String(call[1].body));
+  const id = document.cookie.match(/oknod=([^;]+)/)?.[1] ?? "";
+  expect(JSON.parse(atob(id)).id).toBe(body.anonymousId);
+  expect(body).toEqual({
+    anonymousId: body.anonymousId,
+    action: "accept_all",
+    method: "banner",
+    choices: { necessary: true, analytics: true },
+    policyVersion: "1",
+    locale: "en",
+  });
+});

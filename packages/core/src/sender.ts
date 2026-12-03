@@ -53,14 +53,16 @@ export function createSender(
     },
     async flush(): Promise<void> {
       if (!endpoint) return;
+      const snap = load();
       const left: Item[] = [];
-      for (const it of load()) {
+      for (const it of snap) {
         if (await post(it.p)) continue;
         if (++it.attempts >= 3)
           console.warn("oknod: proof dropped after 3 failed attempts");
         else left.push(it);
       }
-      save(left);
+      // keep proofs queued by a concurrent send() while we were awaiting
+      save([...left, ...load().slice(snap.length)]);
     },
   };
 }
