@@ -59,7 +59,7 @@ const post = (
   server.handler(
     new Request(B + path, {
       method: "POST",
-      headers,
+      headers: { "content-type": "application/json", ...headers },
       body: typeof body === "string" ? body : JSON.stringify(body),
     }),
   );
@@ -119,7 +119,11 @@ test("consent: 413 via header and via body", async () => {
   const r1 = await post("/consent", big, { "content-length": "5000" });
   expect(r1.status).toBe(413);
   const r2 = await server.handler(
-    new Request(`${B}/consent`, { method: "POST", body: big }),
+    new Request(`${B}/consent`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: big,
+    }),
   );
   expect(r2.status).toBe(413);
   expect(await r2.json()).toEqual({ error: "payload_too_large" });
@@ -376,6 +380,7 @@ test("body cap: stream without content-length, and lying header", async () => {
   const r = await server.handler(
     new Request(`${B}/consent`, {
       method: "POST",
+      headers: { "content-type": "application/json" },
       body: stream,
       duplex: "half",
     } as RequestInit),
@@ -406,6 +411,7 @@ test("body cap: endless stream is cancelled, even if cancel rejects", async () =
     const r = await server.handler(
       new Request(`${B}/consent`, {
         method: "POST",
+        headers: { "content-type": "application/json" },
         body: stream,
         duplex: "half",
       } as RequestInit),
@@ -437,4 +443,56 @@ test("truncateIp handles mapped v4 and ports", () => {
   expect(truncateIp("[2001:db8:1::1]:443")).toBe(truncateIp("2001:db8:1::1"));
   expect(truncateIp("2001:db8:1::1")).toBe("2001:db8:1::");
   expect(truncateIp("garbage")).toBeNull();
+});
+
+test("CSRF: non-JSON content-type -> 415 on every POST route, nothing stored", async () => {
+  user = "u1";
+  const token = encodeAcceptanceToken({ d: [["terms", "3"]], m: "checkbox" });
+  const bodies: [string, unknown][] = [
+    ["/consent", consent],
+    ["/accept", { token }],
+    ["/withdraw", { documentId: "newsletter" }],
+    ["/identify", {}],
+  ];
+  for (const ct of ["text/plain", "application/x-www-form-urlencoded", ""]) {
+    for (const [path, body] of bodies) {
+      const r = await server.handler(
+        new Request(B + path, {
+          method: "POST",
+          headers: ct ? { "content-type": ct } : {},
+          body: JSON.stringify(body),
+        }),
+      );
+      expect(r.status).toBe(415);
+      expect(await r.json()).toEqual({ error: "unsupported_media_type" });
+    }
+  }
+  expect(await all("a1")).toEqual([]);
+  expect(await all("u1")).toEqual([]);
+  const ok = await post("/consent", consent, {
+    "content-type": "Application/JSON; charset=utf-8",
+  });
+  expect(ok.status).toBe(201);
+});
+
+test("acceptance: marketing cannot be bundled with another document", async () => {
+  const before = (await all("u1")).length;
+  await expect(
+    server.recordAcceptance({
+      subjectId: "u1",
+      token: encodeAcceptanceToken({
+        d: [
+          ["terms", "3"],
+          ["newsletter", "1"],
+        ],
+        m: "checkbox",
+      }),
+    }),
+  ).rejects.toBeInstanceOf(OknodBadRequest);
+  expect((await all("u1")).length).toBe(before);
+  const alone = await server.recordAcceptance({
+    subjectId: "u1",
+    token: encodeAcceptanceToken({ d: [["newsletter", "1"]], m: "checkbox" }),
+  });
+  expect(alone.length).toBe(1);
 });

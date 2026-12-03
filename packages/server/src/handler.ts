@@ -152,6 +152,12 @@ export async function createOknodServer(
       if (doc.type === "marketing" && t.m === "implicit_continue")
         throw new OknodMethodNotAllowed(id);
     }
+    // Spec §8: marketing consent is its own box, never bundled with another document.
+    if (
+      t.d.length > 1 &&
+      t.d.some((e) => config.documents[e[0]]?.type === "marketing")
+    )
+      throw new OknodBadRequest("marketing must be accepted separately");
     // Append-only, no rollback: a storage failure part-way can leave earlier entries stored.
     const out: Proof[] = [];
     for (const [id, version] of t.d)
@@ -343,6 +349,16 @@ export async function createOknodServer(
         if (req.method !== r[0]) return err(405, "method_not_allowed");
         if (r[0] === "POST" && o.rateLimit && !(await o.rateLimit(req)))
           return err(429, "rate_limited");
+        // CSRF: a cross-site form can only send simple content types; JSON forces a preflight.
+        if (
+          r[0] === "POST" &&
+          req.headers
+            .get("content-type")
+            ?.split(";")[0]
+            ?.trim()
+            .toLowerCase() !== "application/json"
+        )
+          return err(415, "unsupported_media_type");
         const user =
           route === "/keys" ? null : (await o.getSubject?.(req)) || null;
         return await r[1](req, user);
