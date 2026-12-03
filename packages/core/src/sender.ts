@@ -61,7 +61,7 @@ export function createSender(
           console.warn("oknod: proof dropped after 3 failed attempts");
         else left.push(it);
       }
-      // keep proofs queued by a concurrent send() while we were awaiting
+      // keep proofs queued by a concurrent send(); assumes the queue only grows during a flush
       save([...left, ...load().slice(snap.length)]);
     },
   };

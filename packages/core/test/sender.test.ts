@@ -66,18 +66,18 @@ test("a send failing during an in-flight flush keeps both proofs", async () => {
   const gate = new Promise<void>((r) => {
     release = r;
   });
-  const slow = (async () => {
-    await gate;
+  // flush's fetch (for "old") stays pending; send's fetch fails immediately
+  const f = (async (_u: string, o: RequestInit) => {
+    if (JSON.parse(String(o.body)).anonymousId === "old") await gate;
     return new Response("", { status: 500 });
   }) as unknown as typeof fetch;
-  const s = createSender("/api", slow);
+  const s = createSender("/api", f);
   const flushing = s.flush();
-  const sending = s.send({ ...p, anonymousId: "new" });
+  await s.send({ ...p, anonymousId: "new" }); // saves while flush is mid-loop
   release();
-  await Promise.all([flushing, sending]);
-  expect(
-    queue()
-      .map((i: { p: ConsentPayload }) => i.p.anonymousId)
-      .sort(),
-  ).toEqual(["new", "old"]);
+  await flushing;
+  expect(queue().map((i: { p: ConsentPayload }) => i.p.anonymousId)).toEqual([
+    "old",
+    "new",
+  ]);
 });
