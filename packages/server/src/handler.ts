@@ -133,7 +133,7 @@ export async function createOknodServer(
       t.d.length < 1 ||
       t.d.length > 20 ||
       (t.m !== "checkbox" && t.m !== "implicit_continue") ||
-      (t.l !== undefined && typeof t.l !== "string")
+      (t.l !== undefined && (typeof t.l !== "string" || t.l.length > 16))
     )
       throw new OknodBadRequest("invalid token");
     const seen = new Set<string>();
@@ -152,6 +152,7 @@ export async function createOknodServer(
       if (doc.type === "marketing" && t.m === "implicit_continue")
         throw new OknodMethodNotAllowed(id);
     }
+    // Append-only, no rollback: a storage failure part-way can leave earlier entries stored.
     const out: Proof[] = [];
     for (const [id, version] of t.d)
       out.push(
@@ -171,20 +172,41 @@ export async function createOknodServer(
     return out;
   }
 
+  // Non-numeric content-length -> 400. The body is read incrementally and
+  // cancelled as soon as it exceeds MAX_BODY, whatever the header says.
   async function readBody(req: Request): Promise<Record<string, unknown>> {
-    if (Number(req.headers.get("content-length")) > MAX_BODY)
-      throw err(413, "payload_too_large");
-    const text = await req.text();
-    if (new TextEncoder().encode(text).length > MAX_BODY)
-      throw err(413, "payload_too_large");
+    const cl = req.headers.get("content-length");
+    if (cl !== null) {
+      if (!/^\d+$/.test(cl)) throw err(400, "invalid_content_length");
+      if (Number(cl) > MAX_BODY) throw err(413, "payload_too_large");
+    }
+    const chunks: Uint8Array[] = [];
+    let total = 0;
+    const reader = req.body?.getReader();
+    for (;;) {
+      const r = await reader?.read();
+      if (!r || r.done) break;
+      total += r.value.byteLength;
+      if (total > MAX_BODY) {
+        await reader?.cancel();
+        throw err(413, "payload_too_large");
+      }
+      chunks.push(r.value);
+    }
+    const bytes = new Uint8Array(total);
+    let off = 0;
+    for (const c of chunks) {
+      bytes.set(c, off);
+      off += c.byteLength;
+    }
     try {
-      const b = JSON.parse(text);
+      const b = JSON.parse(new TextDecoder().decode(bytes));
       if (isObj(b)) return b;
     } catch {}
     throw err(400, "invalid_json");
   }
 
-  async function consent(req: Request): Promise<Response> {
+  async function consent(req: Request, user: string | null): Promise<Response> {
     const b = await readBody(req);
     const { anonymousId, action, method, choices, policyVersion, locale } = b;
     if (
@@ -206,7 +228,6 @@ export async function createOknodServer(
     }
     if (policyVersion !== config.cookiePolicyVersion)
       return err(409, "version_mismatch");
-    const user = await o.getSubject?.(req);
     const p = await store(req, {
       kind: "cookies",
       subjectId: user || anonymousId,
@@ -226,7 +247,7 @@ export async function createOknodServer(
     string,
     [string, (req: Request, user: string | null) => Promise<Response>]
   > = {
-    "/consent": ["POST", (req) => consent(req)],
+    "/consent": ["POST", consent],
     "/identify": [
       "POST",
       async (req, user) => {
@@ -300,7 +321,12 @@ export async function createOknodServer(
       "GET",
       async (_req, user) =>
         user
-          ? json(200, { proofs: await storage.list({ subjectId: user }) })
+          ? json(200, {
+              proofs: await storage.list({
+                subjectId: user,
+                subjectType: "user",
+              }),
+            })
           : err(401, "unauthenticated"),
     ],
   };
@@ -317,14 +343,23 @@ export async function createOknodServer(
         if (req.method !== r[0]) return err(405, "method_not_allowed");
         if (r[0] === "POST" && o.rateLimit && !(await o.rateLimit(req)))
           return err(429, "rate_limited");
-        return await r[1](req, (await o.getSubject?.(req)) || null);
+        const user =
+          route === "/keys" ? null : (await o.getSubject?.(req)) || null;
+        return await r[1](req, user);
       } catch (e) {
         return e instanceof Response ? e : err(500, "internal");
       }
     },
     recordAcceptance,
     latest: async (subjectId, documentId) =>
-      (await storage.list({ subjectId, documentId, limit: 1 }))[0] ?? null,
+      (
+        await storage.list({
+          subjectId,
+          subjectType: "user",
+          documentId,
+          limit: 1,
+        })
+      )[0] ?? null,
     verify: (p) => verifyProof(p, keys),
     publicKeys: () => ({ ...keys }),
   };

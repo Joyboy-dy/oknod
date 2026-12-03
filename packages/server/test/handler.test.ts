@@ -4,12 +4,14 @@ import {
   encodeAcceptanceToken,
   generateKeyPair,
   memoryStorage,
+  OknodBadRequest,
   OknodMethodNotAllowed,
   type OknodServer,
   type OknodServerOptions,
   type OknodStorage,
   OknodVersionMismatch,
 } from "../src/index.ts";
+import { truncateIp } from "../src/validate.ts";
 
 const B = "http://x/api/oknod";
 const config = {
@@ -183,19 +185,14 @@ test("identify: 401 without session, 201 with cookie", async () => {
     p: "5",
     t: Math.floor(Date.now() / 1000),
   });
-  // Plain object: when core's DOM tests share the process, happy-dom's Request drops the forbidden `cookie` header.
-  const withCookie = {
-    url: `${B}/identify`,
-    method: "POST",
-    headers: { get: (k: string) => (k === "cookie" ? c : null) },
-    text: async () => "",
-  } as unknown as Request;
-  expect((await server.handler(withCookie)).status).toBe(201);
+  const ir = await post("/identify", "", { cookie: c });
+  expect(ir.status).toBe(201);
   expect((await all("u1"))[0]).toMatchObject({
     kind: "cookies",
     subjectType: "user",
     choices: { necessary: true, analytics: true },
   });
+  expect(await server.verify((await all("u1"))[0] as never)).toBe(true);
   const r = await post("/identify", "");
   expect(r.status).toBe(400);
   expect(await r.json()).toEqual({ error: "no_consent" });
@@ -232,16 +229,28 @@ test("recordAcceptance", async () => {
   await expect(
     t([["newsletter", "1"]], "implicit_continue"),
   ).rejects.toBeInstanceOf(OknodMethodNotAllowed);
-  // all-or-nothing
+  // all-or-nothing: valid then invalid stores nothing
   const before = (await all("u1")).length;
-  await t(
-    [
-      ["terms", "3"],
-      ["terms", "9"],
-    ],
-    "checkbox",
-  ).catch(() => {});
+  await expect(
+    t(
+      [
+        ["terms", "3"],
+        ["newsletter", "2"],
+      ],
+      "checkbox",
+    ),
+  ).rejects.toBeInstanceOf(OknodVersionMismatch);
   expect((await all("u1")).length).toBe(before);
+  await expect(
+    server.recordAcceptance({
+      subjectId: "u1",
+      token: encodeAcceptanceToken({
+        d: [["terms", "3"]],
+        m: "checkbox",
+        l: "x".repeat(17),
+      }),
+    }),
+  ).rejects.toBeInstanceOf(OknodBadRequest);
   await expect(t([["ghost", "1"]], "checkbox")).rejects.toThrow();
   expect(
     server.recordAcceptance({ subjectId: "u1", token: "!!" }),
@@ -282,6 +291,7 @@ test("withdraw + latest", async () => {
     201,
   );
   const l = await server.latest("u1", "newsletter");
+  expect(await server.verify(l as never)).toBe(true);
   expect(l).toMatchObject({ action: "withdraw", method: "api", choices: null });
   expect(l?.documentHash).toMatch(/^[0-9a-f]{64}$/);
   expect(await server.latest("u1", "terms")).toBeNull();
@@ -337,4 +347,66 @@ test("hashIp", async () => {
   expect(await run({ hashIp: true }, "2001:db8:2::1")).not.toBe(v6);
   expect(await run({ hashIp: true })).toBeNull();
   expect(await run({}, "203.0.113.5")).toBeNull();
+});
+
+test("anonymousId spoofing cannot read a user's proofs", async () => {
+  await post("/consent", { ...consent, anonymousId: "u1" });
+  expect((await all("u1"))[0]?.subjectType).toBe("anonymous");
+  user = "u1";
+  const r = (await (await get("/me/proofs")).json()) as { proofs: unknown[] };
+  expect(r.proofs).toEqual([]);
+  expect(await server.latest("u1", "cookies")).toBeNull();
+  await server.recordAcceptance({
+    subjectId: "u1",
+    token: encodeAcceptanceToken({ d: [["terms", "3"]], m: "checkbox" }),
+  });
+  user = null;
+  await post("/consent", { ...consent, anonymousId: "u1" }); // newer spoof
+  expect((await server.latest("u1", "terms"))?.action).toBe("accept");
+});
+
+test("body cap: stream without content-length, and lying header", async () => {
+  const stream = new ReadableStream({
+    start(c) {
+      c.enqueue(new TextEncoder().encode(`{"a":"${"x".repeat(3000)}`));
+      c.enqueue(new TextEncoder().encode(`${"x".repeat(3000)}"}`));
+      c.close();
+    },
+  });
+  const r = await server.handler(
+    new Request(`${B}/consent`, {
+      method: "POST",
+      body: stream,
+      duplex: "half",
+    } as RequestInit),
+  );
+  expect(r.status).toBe(413);
+  expect(await all("a1")).toEqual([]);
+  const r2 = await post("/consent", consent, { "content-length": "5000" });
+  expect(r2.status).toBe(413);
+  expect(await all("a1")).toEqual([]);
+  const r3 = await post("/consent", consent, { "content-length": "abc" });
+  expect(r3.status).toBe(400);
+});
+
+test("getSubject resolved once per request, never for /keys", async () => {
+  let n = 0;
+  server = await make({
+    getSubject: () => {
+      n++;
+      return null;
+    },
+  });
+  await post("/consent", consent);
+  expect(n).toBe(1);
+  await get("/keys");
+  expect(n).toBe(1);
+});
+
+test("truncateIp handles mapped v4 and ports", () => {
+  expect(truncateIp("::ffff:203.0.113.5")).toBe("203.0.113.0");
+  expect(truncateIp("203.0.113.5:8080")).toBe("203.0.113.0");
+  expect(truncateIp("[2001:db8:1::1]:443")).toBe(truncateIp("2001:db8:1::1"));
+  expect(truncateIp("2001:db8:1::1")).toBe("2001:db8:1::");
+  expect(truncateIp("garbage")).toBeNull();
 });

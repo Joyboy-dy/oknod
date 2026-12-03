@@ -42,6 +42,9 @@ export function decodeToken(token: string): AcceptanceToken {
 
 /** Truncated IP bytes: IPv4 /24, IPv6 /48. null when unparseable. */
 export function truncateIp(raw: string): string | null {
+  raw = raw.replace(/^\[([^\]]+)\](:\d+)?$/, "$1"); // [v6]:port
+  raw = raw.replace(/^::ffff:(?=\d+\.)/i, ""); // v4-mapped
+  raw = raw.replace(/^(\d+\.\d+\.\d+\.\d+):\d+$/, "$1"); // v4:port
   const v4 = raw.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.\d{1,3}$/);
   if (v4) return `${v4[1]}.${v4[2]}.${v4[3]}.0`;
   if (!/^[0-9a-f:]+$/i.test(raw) || raw.split("::").length > 2) return null;

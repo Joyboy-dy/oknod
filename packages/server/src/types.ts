@@ -27,6 +27,8 @@ export interface OknodStorage {
   /** Newest first; `limit` defaults to 100. */
   list(q: {
     subjectId: string;
+    /** Filter on subjectType; a client-chosen anonymousId must never read a user's proofs. */
+    subjectType?: "user" | "anonymous";
     documentId?: string;
     limit?: number;
   }): Promise<Proof[]>;

@@ -6,12 +6,13 @@ export function memoryStorage(): OknodStorage {
     async insert(proof) {
       proofs.push(structuredClone(proof));
     },
-    async list({ subjectId, documentId, limit = 100 }) {
+    async list({ subjectId, subjectType, documentId, limit = 100 }) {
       return proofs
         .map((p, i) => ({ p, i }))
         .filter(
           ({ p }) =>
             p.subjectId === subjectId &&
+            (subjectType === undefined || p.subjectType === subjectType) &&
             (documentId === undefined || p.documentId === documentId),
         )
         .sort(

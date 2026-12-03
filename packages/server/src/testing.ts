@@ -94,6 +94,19 @@ export function runStorageContract(
       ).toEqual(["t"]);
     });
 
+    test("filters by subjectType", async () => {
+      const { storage, mk } = await setup();
+      await storage.insert(await mk({ id: "a", subjectType: "anonymous" }));
+      await storage.insert(await mk({ id: "u", subjectType: "user" }));
+      const ids = async (subjectType?: "user" | "anonymous") =>
+        (await storage.list({ subjectId: "s1", subjectType }))
+          .map((p) => p.id)
+          .sort();
+      expect(await ids("user")).toEqual(["u"]);
+      expect(await ids("anonymous")).toEqual(["a"]);
+      expect(await ids()).toEqual(["a", "u"]);
+    });
+
     test("defaults to a limit of 100", async () => {
       const { storage, mk } = await setup();
       const base = Date.parse("2026-12-03T10:00:00.000Z");
