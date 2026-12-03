@@ -244,19 +244,19 @@ Les adaptateurs Prisma, Drizzle et Convex l'implémentent. Le README montre un a
 
 ## 10. Widgets (`@oknod/widgets`)
 
-| Élément | Description | Comportement UI SDK |
+| Élément | Description | Comportement natif |
 |---|---|---|
-| `<oknod-banner variant="banner">` | bande en haut ou en bas, non modale | layer, focus |
-| `<oknod-banner variant="corner">` | carte compacte en bas à gauche ou à droite, non modale | layer, focus |
-| `<oknod-banner variant="modal">` | fenêtre centrée, modale (focus piégé) | dialog |
-| `<oknod-preferences>` | une catégorie par ligne avec un interrupteur, et le détail des services dépliable | dialog, switch, collapsible |
-| `<oknod-trigger>` | petit bouton flottant pour rouvrir | button, tooltip |
-| `<oknod-policy-acceptance>` | case ou texte implicite avec liens | checkbox, field |
+| `<oknod-banner variant="banner">` | bande en haut ou en bas, non modale | `<section>` fixe, pas de vol de focus |
+| `<oknod-banner variant="corner">` | carte compacte en bas à gauche ou à droite, non modale | `<section>` fixe, pas de vol de focus |
+| `<oknod-banner variant="modal">` | fenêtre centrée, modale (focus piégé) | `<dialog>` + `showModal()` |
+| `<oknod-preferences>` | une catégorie par ligne avec un interrupteur, et le détail des services dépliable | `<dialog>`, `<input type="checkbox" role="switch">`, `<details>` |
+| `<oknod-trigger>` | petit bouton flottant pour rouvrir | `<button>` + info-bulle CSS |
+| `<oknod-policy-acceptance>` | case ou texte implicite avec liens | `<input type="checkbox">` |
 
 - **Thème :** des variables `--oknod-*` qui reprennent les variables de l'application si elles existent (convention shadcn : `--background`, `--foreground`, `--primary`, `--muted`, `--border`, `--radius`), sinon des valeurs neutres. Le mode sombre suit `prefers-color-scheme` ou une classe `.dark` sur `html`. Les custom properties traversent le shadow DOM, donc le thème s'applique.
 - **Accessibilité :** navigation complète au clavier, labels ARIA, contraste AA, `prefers-reduced-motion` respecté. Le bandeau non modal ne vole pas le focus au chargement.
 - **Performance :** les widgets sont chargés en différé, et le bandeau est positionné en `fixed` pour éviter tout layout shift.
-- **Si le UI SDK ne suffit pas** (primitive manquante, bug bloquant, budget dépassé) : le widget concerné est écrit à la main avec les briques de `@ui-sdk/core` ou les éléments natifs (`<dialog>`, `popover`). Le budget peut monter à 25 ko, à condition de le justifier dans la PR. On n'attend jamais une nouvelle version du UI SDK.
+- **Éléments natifs, pas de UI SDK (décision du plan 3) :** le runtime du UI SDK pèse environ 25 Ko gzip par module (mesuré avec `packages/widgets/scripts/measure-uisdk.ts` : dialog 60 980 o, switch 25 363 o, checkbox 28 982 o, collapsible 26 201 o), contre un budget de 20 Ko pour l'ensemble. Plusieurs modules échouaient en plus sous happy-dom. Les widgets utilisent donc `<dialog>`, `<details>` et des cases à cocher natives. Mesuré par `packages/widgets/test/size.test.ts` : cœur + widgets = 11 873 o gzip (plafond 20 480 o ; le plafond dur de 25 600 o n'est pas utilisé). `@oknod/core` seul : 3 586 o.
 - **Design :** le style final est fait dans Claude Design. Le propriétaire choisit les variantes avant l'intégration. Des captures des variantes retenues vont dans le README.
 
 Le wrapper React (`@oknod/react`) expose `<CookieBanner />`, `<CookiePreferences />`, `<ConsentTrigger />`, `<PolicyAcceptance />` et `<ConsentGate />`, avec des props typées.

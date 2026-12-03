@@ -1,16 +1,197 @@
 # @oknod/widgets
 
-Cookie consent widgets as Web Components (banner in three formats, preferences dialog, reopen button, document-acceptance field), built on `@oknod/core`. Work in progress: the full README comes with the last task of plan 3.
+Cookie consent widgets for [oknod](../../README.md), as Web Components built on `@oknod/core`: a banner in three formats, a preferences dialog, a reopen button and a document-acceptance field for signup forms. Plain DOM, no framework. For React, use [`@oknod/react`](../react).
+
+![Banner (format A)](../../docs/images/banner.png)
+
+| Corner card (B)                              | Centered modal (C)                    |
+| -------------------------------------------- | ------------------------------------- |
+| ![Corner card](../../docs/images/corner.png) | ![Modal](../../docs/images/modal.png) |
+
+## Install
+
+```sh
+bun add @oknod/core @oknod/widgets
+```
+
+## Quick start
+
+```ts
+import { init } from "@oknod/core";
+import { mountWidgets } from "@oknod/widgets";
+
+const oknod = init({
+  endpoint: "https://example.com/api/oknod", // use a full origin if your route is mounted at "/"
+  cookiePolicyVersion: "2026-12-01",
+  privacyPolicyUrl: "/privacy",
+  locale: "en",
+  categories: { analytics: {}, marketing: {} },
+  services: [{ id: "ga4", category: "analytics", cookies: ["_ga", "_ga_*"] }],
+  widget: { variant: "banner", position: "bottom" },
+});
+
+mountWidgets(oknod);
+```
+
+`mountWidgets(oknod, opts?)` defines the elements, then waits for `requestIdleCallback` (`setTimeout(…, 1)` as a fallback) so it never blocks the first render. It then inserts, once each:
+
+- `<oknod-banner>`, only while the visitor has not chosen;
+- `<oknod-preferences>`;
+- `<oknod-trigger>`, which only shows after a choice (pass `trigger: false` to skip it).
+
+An element already in the page is never duplicated. Options: `variant` (`"banner" | "corner" | "modal"`), `position`, `trigger`. They default to `config.widget`, then to `banner` at the `bottom`.
+
+`init` runs once per page: reload the page to apply a config change.
+
+A footer link can reopen the preferences with `oknod.openPreferences()`.
+
+### Manual placement
+
+`defineWidgets(oknod)` registers the four elements and injects the styles, without inserting anything. Use it when you want the tags where you write them:
+
+```ts
+import { defineWidgets } from "@oknod/widgets";
+
+defineWidgets(oknod);
+```
+
+```html
+<oknod-banner variant="corner" position="bottom-right"></oknod-banner>
+<oknod-preferences></oknod-preferences>
+<oknod-trigger position="bottom-right"></oknod-trigger>
+```
+
+## Elements
+
+| Element                     | Attribute   | Values                                                                          | Default                                |
+| --------------------------- | ----------- | ------------------------------------------------------------------------------- | -------------------------------------- |
+| `<oknod-banner>`            | `variant`   | `banner` (A, a bar), `corner` (B, a card), `modal` (C, a dialog)                | `config.widget.variant`, then `banner` |
+|                             | `position`  | `bottom` or `top` for `banner`; `bottom-left` or `bottom-right` for `corner`    | `config.widget.position`               |
+| `<oknod-preferences>`       | none        | Opens on `oknod.openPreferences()` (banner "Customize", trigger, your own link) |                                        |
+| `<oknod-trigger>`           | `position`  | `bottom-left`, `bottom-right`                                                   | `bottom-left`                          |
+| `<oknod-policy-acceptance>` | `documents` | Comma-separated ids declared in `config.documents`, e.g. `terms,privacy`        | required                               |
+|                             | `mode`      | `checkbox` (a required box) or `implicit` ("By continuing, you accept…")        | `checkbox`                             |
+|                             | `optional`  | Boolean attribute: the box is not `required`                                    | absent                                 |
+
+The banner removes its content once the visitor chooses. The trigger appears after a choice and reopens the preferences.
+
+![Preferences with the services of one category expanded](../../docs/images/preferences.png)
+
+### Compliance defaults
+
+- "Reject all" and "Accept all" have the same classes and the same visual weight; no box is pre-checked; "Necessary" is locked.
+- The privacy policy link is on the first screen (set `privacyPolicyUrl`; without it the widget logs a `[oknod]` warning and shows no link).
+- Closing format C, or "Continue without accepting", records a refusal, never an acceptance. Escape on format C does the same; Escape on the preferences closes without saving.
+- Proof method: a banner click is recorded as `banner`, a choice made in the preferences as `preferences`.
+
+### Document acceptance in a form
+
+```html
+<form method="post" action="/signup">
+  <input name="email" type="email" required>
+  <oknod-policy-acceptance documents="terms,privacy"></oknod-policy-acceptance>
+  <oknod-policy-acceptance documents="newsletter" optional></oknod-policy-acceptance>
+  <button>Sign up</button>
+</form>
+```
+
+![Signup form with acceptance fields](../../docs/images/policy.png)
+
+Each element adds a hidden `oknod_acceptance` field holding a token. The token is read from the live checkbox when the form is submitted (empty when the box is unchecked), so reset and programmatic changes stay correct. On the server, record each non-empty token:
+
+```ts
+const tokens = formData.getAll("oknod_acceptance").filter(Boolean) as string[];
+for (const token of tokens)
+  await oknod.recordAcceptance({ subjectId: user.id, token, request });
+```
+
+Rules, checked at render with a `[oknod]` console error:
+
+- Every id must exist in `config.documents`.
+- A `marketing` document must use `mode="checkbox"` and `optional`, in its own element, never mixed with other documents.
+- `implicit` is for legal documents only.
+
+## Theme
+
+Values are read once from the page when a widget renders. Order: `--oknod-*`, then the shadcn variable, then the built-in default.
+
+| `--oknod-*`          | shadcn variable        | Light default | Dark default |
+| -------------------- | ---------------------- | ------------- | ------------ |
+| `--oknod-bg`         | `--background`         | `#ffffff`     | `#18181b`    |
+| `--oknod-fg`         | `--foreground`         | `#18181b`     | `#fafafa`    |
+| `--oknod-muted`      | `--muted-foreground`   | `#52525b`     | `#a1a1aa`    |
+| `--oknod-border`     | `--border`             | `#e4e4e7`     | `#3f3f46`    |
+| `--oknod-surface`    | `--muted`              | `#fafafa`     | `#27272a`    |
+| `--oknod-primary`    | `--primary`            | `#18181b`     | `#fafafa`    |
+| `--oknod-primary-fg` | `--primary-foreground` | `#ffffff`     | `#18181b`    |
+| `--oknod-radius`     | `--radius`             | `10px`        | `10px`       |
+
+shadcn v4 variables hold full colors (`oklch(…)`) and are used as they are. shadcn v3 variables hold bare HSL components (`222.2 47.4% 11.2%`); they are wrapped in `hsl(…)` for you. Dark mode applies when `<html>` has the `dark` class, `data-theme="dark"`, or the browser prefers a dark scheme. Text uses the font of the page.
+
+```css
+:root {
+  --oknod-primary: #4f46e5;
+  --oknod-primary-fg: #ffffff;
+  --oknod-radius: 6px;
+}
+```
+
+![Dark mode](../../docs/images/banner-dark.png)
+
+## Texts
+
+French is the default (`locale: "fr"`); `locale: "en"` switches to English. Every string can be replaced through `config.texts`. Placeholders: `{count}`, `{docs}`.
+
+```ts
+init({
+  // …
+  texts: {
+    title: "Cookies on our site",
+    "doc:terms": "Terms of service", // name of a document in <oknod-policy-acceptance>
+    "doc:privacy": "Privacy policy",
+    "cat:analytics": "Audience", // category name
+    "cat:analytics:desc": "Anonymous visit statistics.", // category description
+    "service:ga4:duration": "13 months", // shown in the services list
+  },
+});
+```
+
+Keys:
+
+- UI strings: `title`, `body`, `bodyShort`, `policyLink`, `learnMore`, `customize`, `customizeLong`, `rejectAll`, `acceptAll`, `continueWithout`, `modalTitle`, `modalBody`, `chooseByCategory`, `keptFor`, `prefsTitle`, `close`, `alwaysOn`, `save`, `showServices`, `hideServices`, `service`, `services`, `manage`, `acceptDocs`, `and`, `readDocs`, `implicitPrefix`, `optional`, `required`.
+- Built-in categories: `catNecessary`, `catNecessaryDesc`, `catAnalytics`, `catAnalyticsDesc`, `catMarketing`, `catMarketingDesc`, `catPreferences`, `catPreferencesDesc`.
+- Free keys: `doc:<id>`, `cat:<id>`, `cat:<id>:desc`, `service:<id>:duration`. A category with no `cat:<id>` is shown by its id, with no description.
+
+`TEXTS`, `t` and `categoryText` are exported if you need the defaults.
 
 ## Comportements
 
-Probe: `test/uisdk.test.ts` (happy-dom). Size: `bun packages/widgets/scripts/measure-uisdk.ts` (Bun.build in memory, minified, gzip). Budget for UI SDK code: 15 000 B. Each "alone" number is that module bundled by itself, without core.
+The widgets use native elements only. The UI SDK (`@ui-sdk/web` 0.1.0-beta.24) was probed in task 2 (`test/uisdk.test.ts`, happy-dom) and measured with `bun packages/widgets/scripts/measure-uisdk.ts` (Bun.build in memory, minified, gzip). Each module ships a shared runtime of about 25 KB gzip, so a single one blows the budget on its own.
 
 | Behavior                             | Choice                                  | Why                                                                                        |
 | ------------------------------------ | --------------------------------------- | ------------------------------------------------------------------------------------------ |
 | Modal dialog (banner C, preferences) | native `<dialog>` + `showModal()`       | `ui-dialog` fails under happy-dom (closes itself, no focus trap); alone it weighs 60 980 B |
 | Toggle (category switch)             | `<input type="checkbox" role="switch">` | `ui-switch` needs `attachInternals`, missing in happy-dom; alone 25 363 B                  |
 | Acceptance checkbox                  | native `<input type="checkbox">`        | `ui-checkbox` same `attachInternals` failure; alone 28 982 B                               |
-| Services list (show/hide)            | native `<details>` / `<summary>`        | `ui-collapsible` passes the probe but alone is 26 201 B, over the 15 000 B budget          |
+| Services list (show/hide)            | native `<details>` / `<summary>`        | `ui-collapsible` passes the probe but alone is 26 201 B                                    |
+| Trigger tooltip                      | CSS, shown on hover and keyboard focus  | no JavaScript needed                                                                       |
 
-Every UI SDK module ships a shared runtime of about 25 KB gzip, so none fits. core + dialog + checkbox + collapsible bundled together: 71 341 B (71 482 B with switch); core alone: 3 586 B.
+### Weight
+
+Budget: core plus all widgets at most 20 480 B gzip (hard ceiling 25 600 B, not used). `test/size.test.ts` bundles `init` and `mountWidgets` (all four elements, styles and texts) minified and fails with the measured size if it is over.
+
+| Bundle                                        | gzip     |
+| --------------------------------------------- | -------- |
+| `@oknod/core` alone                           | 3 586 B  |
+| core + widgets (`size.test.ts`)               | 11 873 B |
+| core + UI SDK dialog + checkbox + collapsible | 71 341 B |
+
+### Accessibility
+
+Real `<button>`, `<a href>` and `<input>` elements; targets of at least 44 px; AA contrast. Formats A and B do not take focus on load. Format C and the preferences are modal dialogs with trapped focus. `prefers-reduced-motion` is respected.
+
+## Development
+
+- `bun run test` runs the DOM tests (happy-dom), including the size budget.
+- `bun run test:e2e` drives the installed Chromium (set `OKNOD_CHROMIUM` to use another executable; browsers are never downloaded).
+- `bun run screenshots` regenerates `docs/images`.

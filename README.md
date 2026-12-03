@@ -2,19 +2,29 @@
 
 Open-source cookie consent with signed proofs of acceptance. The browser library gates your scripts by category. Your server records each choice as an Ed25519-signed, append-only proof in your own database. No dashboard, no third-party service: the data stays with you.
 
-Status: this first release contains `@oknod/core`, `@oknod/server` and the Drizzle and Prisma storage adapters. The banner widgets, the React package and a CLI are coming later. Until then, build your own UI on top of `acceptAll`, `rejectAll` and `set`.
+![Format A: bottom bar](docs/images/banner.png)
 
-| Package                              | Purpose                                                            |
-| ------------------------------------ | ------------------------------------------------------------------ |
-| [`@oknod/core`](packages/core)       | Browser library: consent state, script gating, Google Consent Mode |
-| [`@oknod/server`](packages/server)   | Fetch-API handler, signing, proof verification                     |
-| [`@oknod/drizzle`](packages/drizzle) | Storage for Drizzle (pg, mysql, sqlite)                            |
-| [`@oknod/prisma`](packages/prisma)   | Storage for Prisma                                                 |
+| Format B: corner card                  | Format C: centered modal        |
+| -------------------------------------- | ------------------------------- |
+| ![Corner card](docs/images/corner.png) | ![Modal](docs/images/modal.png) |
+
+Status: `@oknod/core`, `@oknod/server`, the Drizzle and Prisma storage adapters, the widgets (`@oknod/widgets`) and the React bindings (`@oknod/react`) are available. Core plus all widgets weigh about 11.9 KB gzip. A CLI is coming later. You can also skip the widgets and build your own UI on top of `acceptAll`, `rejectAll` and `set`.
+
+| Package                              | Purpose                                                                                 |
+| ------------------------------------ | --------------------------------------------------------------------------------------- |
+| [`@oknod/core`](packages/core)       | Browser library: consent state, script gating, Google Consent Mode                      |
+| [`@oknod/server`](packages/server)   | Fetch-API handler, signing, proof verification                                          |
+| [`@oknod/widgets`](packages/widgets) | Web Components: banner (3 formats), preferences, reopen button, signup acceptance field |
+| [`@oknod/react`](packages/react)     | React 19 provider, hooks and components, SSR-safe                                       |
+| [`@oknod/drizzle`](packages/drizzle) | Storage for Drizzle (pg, mysql, sqlite)                                                 |
+| [`@oknod/prisma`](packages/prisma)   | Storage for Prisma                                                                      |
 
 ## Install
 
 ```sh
 bun add @oknod/core @oknod/server @oknod/drizzle   # or @oknod/prisma
+bun add @oknod/widgets                              # banner and preferences UI
+bun add @oknod/react                                # React 19 bindings
 ```
 
 ## Browser
@@ -23,7 +33,7 @@ bun add @oknod/core @oknod/server @oknod/drizzle   # or @oknod/prisma
 import { init } from "@oknod/core";
 
 const oknod = init({
-  endpoint: "/api/oknod",
+  endpoint: "/api/oknod", // a path, or a full origin such as "https://example.com/api/oknod"
   cookiePolicyVersion: "2026-12-01",
   categories: { analytics: {}, marketing: {} },
   services: [
@@ -39,6 +49,16 @@ const oknod = init({
 oknod.on("analytics", () => console.log("analytics granted"));
 oknod.acceptAll("banner"); // call from your own button
 ```
+
+For the ready-made banner, add the widgets (see [`@oknod/widgets`](packages/widgets), or [`@oknod/react`](packages/react) for React):
+
+```ts
+import { mountWidgets } from "@oknod/widgets";
+
+mountWidgets(oknod); // banner, preferences dialog and reopen button, at idle
+```
+
+`init` runs once per page: reload to apply a config change. Call `oknod.openPreferences()` from a footer link to let visitors change their mind.
 
 Gate a script by giving it `type="text/plain"` and a `data-oknod` category. It runs once that category is granted:
 
@@ -98,11 +118,13 @@ Other options: `basePath` (default `/api/oknod`), `previousPublicKeys` (after ro
 
 In `source`, a path resolves against the process working directory.
 
-Without `endpoint` in the browser config, no proof is recorded: `init` logs one `console.info` and consent stays local to the cookie.
+Without `endpoint` in the browser config, no proof is recorded: `init` logs one `console.info` and consent stays local to the cookie. `endpoint: "/"` counts as no endpoint (the trailing slash is trimmed, leaving an empty string): if the oknod route is mounted at the root, use the full origin, for example `"https://example.com"`.
 
 Routes: `POST /consent`, `POST /identify`, `POST /accept`, `POST /withdraw`, `GET /keys`, `GET /me/proofs` (the latest 100 proofs of the signed-in user at most).
 
 POST routes only accept `Content-Type: application/json` and answer 415 otherwise. This blocks cross-site HTML forms from forging proofs.
+
+Do not add a CORS policy that allows credentials (`Access-Control-Allow-Credentials: true` with a foreign origin) on the oknod route. A credentialed cross-origin `fetch` can send `application/json` with the visitor's cookies, which undoes this protection. Keep the endpoint same-origin.
 
 ### Next.js
 
@@ -150,7 +172,7 @@ Check the route API of your TanStack Start version: it has changed between relea
 import { encodeAcceptanceToken } from "@oknod/server";
 
 // in your signup handler, after the user exists
-// 1. terms and privacy: one required checkbox
+// 1. terms: one required checkbox (the token lists exactly one document)
 const token = encodeAcceptanceToken({
   d: [["terms", "3"]], // [documentId, version] pairs
   m: "checkbox", // or "implicit_continue" (legal documents only)
@@ -159,7 +181,8 @@ const token = encodeAcceptanceToken({
 await oknod.recordAcceptance({ subjectId: user.id, token, request });
 
 // 2. newsletter: its own optional checkbox, its own token
-if (body.newsletter) {
+const wantsNewsletter = form.get("newsletter") === "on"; // `form` is your parsed FormData
+if (wantsNewsletter) {
   const nl = encodeAcceptanceToken({ d: [["newsletter", "1"]], m: "checkbox" });
   await oknod.recordAcceptance({ subjectId: user.id, token: nl, request });
 }
@@ -167,6 +190,14 @@ if (body.newsletter) {
 // latest() returns the newest proof as-is, which may be a withdrawal or an old version
 const last = await oknod.latest(user.id, "newsletter"); // Proof | null
 const subscribed = last?.action === "accept" && last.documentVersion === "1"; // the current version
+```
+
+With the widgets you do not build tokens by hand: each `<oknod-policy-acceptance>` (or `<PolicyAcceptance>` in React) submits a token in the `oknod_acceptance` field, and your handler records each one:
+
+```ts
+const tokens = formData.getAll("oknod_acceptance").filter(Boolean) as string[];
+for (const token of tokens)
+  await oknod.recordAcceptance({ subjectId: user.id, token, request });
 ```
 
 The server sets `createdAt`, `documentHash` and the subject. A `type: "marketing"` document rejects `implicit_continue`, cannot share a token with another document, and a version that differs from the config is refused.

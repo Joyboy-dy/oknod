@@ -13,13 +13,13 @@ Points relevés pendant les revues du plan 1 et volontairement laissés pour plu
 - La surveillance de dev n'observe pas `localStorage` (la spec le demande).
 
 ## Plan 3 (widgets, React)
-- Le sender jette les réponses 429/408 au lieu de les réessayer : réessayer sur 429.
-- `enqueue` (retrait + rechargement) démarre à `attempts: 1` et perd la preuve en silence si `sessionStorage` lève une erreur : se rabattre sur un envoi direct.
-- Un abonné qui lève une erreur empêche les suivants d'être appelés et fait échouer `set()` : isoler chaque callback.
-- Le provider React doit éviter un double `init()` en StrictMode (deux `flush()` concurrents peuvent doubler une preuve).
-- Les widgets appellent `oknod.acceptAll("banner")` / `set(c, "preferences")` pour que la preuve porte la bonne méthode.
-- README : avertir qu'une politique CORS avec credentials sur le chemin oknod annule la protection CSRF (415 hors `application/json`).
-- README : exemple d'inscription (commentaire « terms and privacy » alors que le jeton ne contient que `terms`, variable `body` non définie) ; `endpoint: "/"` désactive les preuves, il faut une origine complète pour un montage à la racine.
+- [x] Le sender jette les réponses 429/408 au lieu de les réessayer : réessayer sur 429. (traité dans le plan 3)
+- [x] `enqueue` (retrait + rechargement) démarre à `attempts: 1` et perd la preuve en silence si `sessionStorage` lève une erreur : se rabattre sur un envoi direct. (traité dans le plan 3)
+- [x] Un abonné qui lève une erreur empêche les suivants d'être appelés et fait échouer `set()` : isoler chaque callback. (traité dans le plan 3)
+- [x] Le provider React doit éviter un double `init()` en StrictMode (deux `flush()` concurrents peuvent doubler une preuve). (traité dans le plan 3)
+- [x] Les widgets appellent `oknod.acceptAll("banner")` / `set(c, "preferences")` pour que la preuve porte la bonne méthode. (traité dans le plan 3)
+- [x] README : avertir qu'une politique CORS avec credentials sur le chemin oknod annule la protection CSRF (415 hors `application/json`). (traité dans le plan 3)
+- [x] README : exemple d'inscription (commentaire « terms and privacy » alors que le jeton ne contient que `terms`, variable `body` non définie) ; `endpoint: "/"` désactive les preuves, il faut une origine complète pour un montage à la racine. (traité dans le plan 3)
 
 ## Plan 4 (Nest, Convex, CI)
 - Matrice CI : Node 22, runtimes edge (Ed25519, import dynamique `node:fs`), vraie base PostgreSQL/MySQL, vrai client Prisma (seul un faux client est testé).
