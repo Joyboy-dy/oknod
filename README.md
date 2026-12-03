@@ -2,7 +2,7 @@
 
 Open-source cookie consent with signed proofs of acceptance. The browser library gates your scripts by category. Your server records each choice as an Ed25519-signed, append-only proof in your own database. No dashboard, no third-party service: the data stays with you.
 
-Status: plan 1 is done (`@oknod/core`, `@oknod/server`, Drizzle and Prisma storage adapters). The banner widgets, the React package and a CLI are coming in later plans. Until then, build your own UI on top of `acceptAll`, `rejectAll` and `set`.
+Status: this first release contains `@oknod/core`, `@oknod/server` and the Drizzle and Prisma storage adapters. The banner widgets, the React package and a CLI are coming later. Until then, build your own UI on top of `acceptAll`, `rejectAll` and `set`.
 
 | Package                              | Purpose                                                            |
 | ------------------------------------ | ------------------------------------------------------------------ |
@@ -48,7 +48,7 @@ Gate a script by giving it `type="text/plain"` and a `data-oknod` category. It r
 
 `necessary` is always declared and always `true`. Every other category is `false` until the visitor chooses. Withdrawing a category deletes the cookies listed in its services.
 
-For Google Consent Mode, inline the default (all denied) before loading gtag. `init` then sends the `update` call for you:
+For Google Consent Mode, inline the default (it denies the ad and analytics signals) before loading gtag. `init` then sends the `update` call for you:
 
 ```ts
 import { gcmDefaultSnippet } from "@oknod/core";
@@ -94,9 +94,15 @@ export const oknod = await createOknodServer({
 });
 ```
 
-Other options: `basePath` (default `/api/oknod`), `previousPublicKeys` (after rotating a key), `rateLimit(req)`, `hashIp`.
+Other options: `basePath` (default `/api/oknod`), `previousPublicKeys` (after rotating a key), `rateLimit(req)` (return `false` to answer 429; POST routes only), `hashIp`.
 
-Routes: `POST /consent`, `POST /identify`, `POST /accept`, `POST /withdraw`, `GET /keys`, `GET /me/proofs`.
+In `source`, a path resolves against the process working directory.
+
+Without `endpoint` in the browser config, no proof is recorded: `init` logs one `console.info` and consent stays local to the cookie.
+
+Routes: `POST /consent`, `POST /identify`, `POST /accept`, `POST /withdraw`, `GET /keys`, `GET /me/proofs` (the latest 100 proofs of the signed-in user at most).
+
+POST routes only accept `Content-Type: application/json` and answer 415 otherwise. This blocks cross-site HTML forms from forging proofs.
 
 ### Next.js
 
@@ -144,24 +150,26 @@ Check the route API of your TanStack Start version: it has changed between relea
 import { encodeAcceptanceToken } from "@oknod/server";
 
 // in your signup handler, after the user exists
+// 1. terms and privacy: one required checkbox
 const token = encodeAcceptanceToken({
-  d: [
-    ["terms", "3"],
-    ["newsletter", "1"],
-  ], // [documentId, version] pairs
+  d: [["terms", "3"]], // [documentId, version] pairs
   m: "checkbox", // or "implicit_continue" (legal documents only)
   l: "en",
 });
-const proofs = await oknod.recordAcceptance({
-  subjectId: user.id,
-  token,
-  request,
-});
+await oknod.recordAcceptance({ subjectId: user.id, token, request });
 
-const last = await oknod.latest(user.id, "terms"); // Proof | null
+// 2. newsletter: its own optional checkbox, its own token
+if (body.newsletter) {
+  const nl = encodeAcceptanceToken({ d: [["newsletter", "1"]], m: "checkbox" });
+  await oknod.recordAcceptance({ subjectId: user.id, token: nl, request });
+}
+
+// latest() returns the newest proof as-is, which may be a withdrawal or an old version
+const last = await oknod.latest(user.id, "newsletter"); // Proof | null
+const subscribed = last?.action === "accept" && last.documentVersion === "1"; // the current version
 ```
 
-The server sets `createdAt`, `documentHash` and the subject. A `type: "marketing"` document rejects `implicit_continue`, and a version that differs from the config is refused.
+The server sets `createdAt`, `documentHash` and the subject. A `type: "marketing"` document rejects `implicit_continue`, cannot share a token with another document, and a version that differs from the config is refused.
 
 ## Proof format
 
@@ -197,6 +205,7 @@ Inside your app: `await oknod.verify(proof)`. Elsewhere, fetch the public keys f
 - Proofs are append-only. If storage fails part-way through `recordAcceptance`, earlier proofs stay stored.
 - `getSubject` must return the id from your own session. A `userId` sent by the client is always ignored.
 - Request bodies are limited to 4096 bytes.
+- `@oknod/server/testing` imports `bun:test`: it needs Bun.
 
 ## Not legal advice
 

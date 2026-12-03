@@ -15,7 +15,7 @@ import { oknodProofs } from "@oknod/drizzle/pg"; // or /mysql, /sqlite
 const storage = drizzleStorage(db, oknodProofs);
 ```
 
-- MySQL needs the `mysql2` driver. Dates are stored as UTC strings.
+- MySQL needs the `mysql2` driver. `created_at` is DATETIME(3) holding UTC (mysql2 driver).
 - No update or delete is exposed: proofs are append-only.
 
 See the [root README](../../README.md).

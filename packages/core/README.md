@@ -9,9 +9,9 @@ bun add @oknod/core
 ## Main exports
 
 - `init(config)` returns `{ getConsent, status, acceptAll, rejectAll, set, on, openPreferences, identify }`.
-- `gcmDefaultSnippet()` returns the inline Google Consent Mode default (all denied).
+- `gcmDefaultSnippet()` returns the inline Google Consent Mode default (it denies the ad and analytics signals).
 - `activateScripts`, `onCategory`, `deleteCookies`, `normalizeConfig`.
-- `@oknod/core/server`: `readConsent(cookieHeader, config)` and `uuidv7`, for server code.
+- `@oknod/core/server`: `readConsent(cookieHeader, normalizeConfig(config))` and `uuidv7`, for server code.
 
 ```ts
 import { init } from "@oknod/core";

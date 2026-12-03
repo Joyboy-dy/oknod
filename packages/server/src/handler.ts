@@ -34,6 +34,11 @@ export interface OknodServer {
     token: string;
     request?: Request;
   }): Promise<Proof[]>;
+  /**
+   * Newest proof for the subject and document, as stored: it may be a `withdraw`
+   * or an old version. Check it before treating the subject as consenting:
+   * `last?.action === "accept" && last.documentVersion === currentVersion`.
+   */
   latest(subjectId: string, documentId: string): Promise<Proof | null>;
   verify(p: Proof): Promise<boolean>;
   publicKeys(): Record<string, string>;
