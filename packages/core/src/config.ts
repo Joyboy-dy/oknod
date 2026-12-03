@@ -83,19 +83,21 @@ export function normalizeConfig(input: OknodConfig): NormalizedConfig {
     necessary: { ...input.categories?.necessary, required: true as const },
   };
   for (const s of input.services ?? [])
-    if (!(s.category in categories))
+    if (!Object.hasOwn(categories, s.category))
       fail(
         `services.${s.id}.category "${s.category}" is not a declared category`,
       );
-  const documents: NormalizedConfig["documents"] = {};
+  const docs: [string, NormalizedConfig["documents"][string]][] = [];
   for (const [k, d] of Object.entries(input.documents ?? {})) {
     if (typeof d?.version !== "string" || !d.version)
       fail(`documents.${k}.version must be a non-empty string`);
     const type = d.type ?? "legal";
     if (type !== "legal" && type !== "marketing")
       fail(`documents.${k}.type must be "legal" or "marketing"`);
-    documents[k] = { ...d, type };
+    docs.push([k, { ...d, type }]);
   }
+  // fromEntries defines own keys, so "__proto__" cannot hit the prototype
+  const documents = Object.fromEntries(docs);
   return {
     ...input,
     locale: input.locale ?? "fr",

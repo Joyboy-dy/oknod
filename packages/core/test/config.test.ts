@@ -33,6 +33,8 @@ test("invalid configs throw OknodConfigError", () => {
   bad({ consentMaxAgeDays: 1.5 });
   bad({ cookiePolicyVersion: "" });
   bad({ services: [{ id: "ga", category: "ads" }] });
+  bad({ services: [{ id: "x", category: "constructor" }] });
+  bad({ services: [{ id: "x", category: "toString" }] });
   bad({ documents: { cgu: {} } });
   bad({ documents: { cgu: { version: "1", type: "x" } } });
   bad({ locale: "de" });
@@ -47,4 +49,11 @@ test("schema.json requires cookiePolicyVersion and categories", async () => {
     expect.arrayContaining(["cookiePolicyVersion", "categories"]),
   );
   expect(s.properties.consentMaxAgeDays.maximum).toBe(395);
+});
+
+test("__proto__ document key stays an own key", () => {
+  const documents = JSON.parse('{"__proto__":{"version":"1"}}');
+  const c = normalizeConfig({ ...base, documents });
+  expect(Object.hasOwn(c.documents, "__proto__")).toBe(true);
+  expect(Object.getPrototypeOf(c.documents)).toBe(Object.prototype);
 });
