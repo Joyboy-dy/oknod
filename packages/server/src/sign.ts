@@ -3,14 +3,13 @@ import { b64, type SigningKey, unb64 } from "./keys.ts";
 import type { Proof, UnsignedProof } from "./types.ts";
 
 const enc = new TextEncoder();
-const toB64url = (b: ArrayBuffer) =>
+const toB64url = (b: ArrayBuffer | Uint8Array) =>
   b64(b).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");
 const fromB64url = (s: string) =>
   unb64(s.replaceAll("-", "+").replaceAll("_", "/"));
 
 // Everything except `signature` is signed, keyId included.
-const payload = (p: UnsignedProof & { keyId: string }) =>
-  enc.encode(canonicalJson(p));
+const payload = (p: object) => enc.encode(canonicalJson(p));
 
 export async function signProof(
   p: UnsignedProof,
@@ -20,7 +19,7 @@ export async function signProof(
   const sig = await crypto.subtle.sign(
     { name: "Ed25519" },
     key.privateKey,
-    payload({ ...p, keyId }),
+    payload({ ...p, keyId, signature: undefined }),
   );
   return { ...p, keyId, signature: toB64url(sig) };
 }
@@ -42,10 +41,13 @@ export async function verifyProof(
       false,
       ["verify"],
     );
+    const sig = fromB64url(signature);
+    // Reject non-canonical spellings (padding, whitespace, +/, unused bits).
+    if (toB64url(sig) !== signature) return false;
     return await crypto.subtle.verify(
       { name: "Ed25519" },
       pub,
-      fromB64url(signature),
+      sig,
       payload(rest),
     );
   } catch {

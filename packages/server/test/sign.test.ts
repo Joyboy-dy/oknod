@@ -55,29 +55,80 @@ test("sign then verify succeeds; signature is base64url", async () => {
   expect(await verifyProof(proof, keys)).toBe(true);
 });
 
-test("any modified field fails verification", async () => {
+test("every modified field fails verification", async () => {
   const { proof, keys } = await setup();
+  const changed: Record<string, unknown> = {
+    id: "p2",
+    kind: "document",
+    subjectId: "s2",
+    subjectType: "user",
+    documentId: "x",
+    documentVersion: "2",
+    documentHash: "h",
+    action: "accept_all",
+    choices: { necessary: true, analytics: true },
+    method: "api",
+    locale: "en",
+    userAgent: "ua",
+    ipHash: "ip",
+    createdAt: "2026-12-04T10:00:00.000Z",
+  };
+  expect(Object.keys(changed).sort()).toEqual(Object.keys(base).sort());
+  for (const [k, v] of Object.entries(changed)) {
+    expect(await verifyProof({ ...proof, [k]: v }, keys)).toBe(false);
+  }
+  const { id: _id, ...removed } = proof;
+  expect(await verifyProof(removed as never, keys)).toBe(false);
+  expect(await verifyProof({ ...proof, extra: 1 } as never, keys)).toBe(false);
+  expect(await verifyProof(null as never, keys)).toBe(false);
+  expect(await verifyProof("x" as never, keys)).toBe(false);
+});
+
+test("tampered or non-canonical signatures fail", async () => {
+  const { proof, keys } = await setup();
+  const s = proof.signature;
+  const flipped = `${s[0] === "A" ? "B" : "A"}${s.slice(1)}`;
+  const withPlus = s.includes("-") ? s.replaceAll("-", "+") : null;
+  const withSlash = s.includes("_") ? s.replaceAll("_", "/") : null;
   const bad = [
-    { ...proof, choices: { necessary: true, analytics: true } },
-    { ...proof, createdAt: "2026-12-04T10:00:00.000Z" },
-    { ...proof, subjectId: "s2" },
-    { ...proof, choices: null },
-    { ...proof, locale: "en" },
-    { ...proof, signature: `${proof.signature.slice(0, -2)}AA` },
+    flipped,
+    `${s}=`,
+    `${s.slice(0, 10)} ${s.slice(10)}`,
+    `${s}
+`,
+    s.slice(0, -4),
+    `${s}AAAA`,
+    "",
+    ...(withPlus ? [withPlus] : []),
+    ...(withSlash ? [withSlash] : []),
   ];
-  for (const p of bad) expect(await verifyProof(p, keys)).toBe(false);
+  for (const sig of bad) {
+    expect(await verifyProof({ ...proof, signature: sig }, keys)).toBe(false);
+  }
 });
 
 test("keyId is covered by the signature; unknown keyId or garbage gives false", async () => {
   const { proof, keys, kp } = await setup();
-  const other = await generateKeyPair();
   expect(
     await verifyProof(
-      { ...proof, keyId: other.keyId },
-      { ...keys, [other.keyId]: other.publicKeySpki },
+      { ...proof, keyId: "alias" },
+      { ...keys, alias: kp.publicKeySpki },
     ),
   ).toBe(false);
   expect(await verifyProof({ ...proof, keyId: "unknown" }, keys)).toBe(false);
   expect(await verifyProof(proof, { [kp.keyId]: "not-a-key" })).toBe(false);
-  expect(await verifyProof({ ...proof, signature: "!!!" }, keys)).toBe(false);
+});
+
+test("re-signing a signed proof verifies", async () => {
+  const { proof, keys, key } = await setup();
+  expect(await verifyProof(await signProof(proof, key), keys)).toBe(true);
+});
+
+test("canonicalJson rejects Date, functions, symbols, bigint, class instances", () => {
+  expect(() => canonicalJson({ a: new Date() })).toThrow();
+  expect(() => canonicalJson({ a: () => 1 })).toThrow();
+  expect(() => canonicalJson({ a: Symbol("x") })).toThrow();
+  expect(() => canonicalJson({ a: 1n })).toThrow();
+  expect(() => canonicalJson(new Map())).toThrow();
+  expect(canonicalJson(Object.create(null))).toBe("{}");
 });
