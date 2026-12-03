@@ -3,7 +3,10 @@ import { generateKeyPair, importSigningKey } from "./keys.ts";
 import { signProof, verifyProof } from "./sign.ts";
 import type { OknodStorage, Proof, UnsignedProof } from "./types.ts";
 
-/** Contract every OknodStorage adapter must pass. */
+/**
+ * Contract every OknodStorage adapter must pass.
+ * `make` must return a clean, empty store for each test.
+ */
 export function runStorageContract(
   name: string,
   make: () => Promise<OknodStorage>,
@@ -73,11 +76,38 @@ export function runStorageContract(
           method: "checkbox",
         }),
       );
+      await storage.insert(
+        await mk({
+          id: "t2",
+          subjectId: "s2",
+          kind: "document",
+          documentId: "terms",
+          choices: null,
+          action: "accept",
+          method: "checkbox",
+        }),
+      );
       expect(
         (await storage.list({ subjectId: "s1", documentId: "terms" })).map(
           (p) => p.id,
         ),
       ).toEqual(["t"]);
+    });
+
+    test("defaults to a limit of 100", async () => {
+      const { storage, mk } = await setup();
+      const base = Date.parse("2026-12-03T10:00:00.000Z");
+      for (let i = 0; i < 101; i++) {
+        await storage.insert(
+          await mk({
+            id: `d${i}`,
+            createdAt: new Date(base + i).toISOString(),
+          }),
+        );
+      }
+      const got = await storage.list({ subjectId: "s1" });
+      expect(got).toHaveLength(100);
+      expect(got[0]?.id).toBe("d100");
     });
 
     test("respects limit", async () => {
