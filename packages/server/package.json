@@ -1,8 +1,34 @@
 {
   "name": "@oknod/server",
   "version": "0.0.0",
-  "type": "module",
+  "description": "Server side of oknod: Ed25519-signed proofs of cookie consent and document acceptance, with a framework-agnostic Request/Response handler.",
+  "keywords": [
+    "cookie-consent",
+    "consent-management",
+    "gdpr",
+    "rgpd",
+    "eprivacy",
+    "cnil",
+    "privacy",
+    "consent",
+    "proof-of-consent",
+    "ed25519",
+    "signature",
+    "terms-acceptance",
+    "edge"
+  ],
   "license": "MIT",
+  "author": "Joyboy-dy",
+  "homepage": "https://github.com/Joyboy-dy/oknod/tree/main/packages/server#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Joyboy-dy/oknod.git",
+    "directory": "packages/server"
+  },
+  "bugs": {
+    "url": "https://github.com/Joyboy-dy/oknod/issues"
+  },
+  "type": "module",
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",

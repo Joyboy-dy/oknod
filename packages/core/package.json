@@ -1,8 +1,34 @@
 {
   "name": "@oknod/core",
   "version": "0.0.0",
-  "type": "module",
+  "description": "Cookie consent in the browser: consent cookie, script blocking, Google Consent Mode v2 and signed-proof sending, in under 5 KB.",
+  "keywords": [
+    "cookie-consent",
+    "consent-management",
+    "gdpr",
+    "rgpd",
+    "eprivacy",
+    "cnil",
+    "privacy",
+    "consent",
+    "cookie-banner",
+    "cmp",
+    "google-consent-mode",
+    "script-blocking",
+    "browser"
+  ],
   "license": "MIT",
+  "author": "Joyboy-dy",
+  "homepage": "https://github.com/Joyboy-dy/oknod/tree/main/packages/core#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Joyboy-dy/oknod.git",
+    "directory": "packages/core"
+  },
+  "bugs": {
+    "url": "https://github.com/Joyboy-dy/oknod/issues"
+  },
+  "type": "module",
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",

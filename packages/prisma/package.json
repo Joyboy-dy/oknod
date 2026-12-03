@@ -1,8 +1,32 @@
 {
   "name": "@oknod/prisma",
   "version": "0.0.0",
-  "type": "module",
+  "description": "Prisma storage adapter and schema for oknod consent proofs.",
+  "keywords": [
+    "cookie-consent",
+    "consent-management",
+    "gdpr",
+    "rgpd",
+    "eprivacy",
+    "cnil",
+    "privacy",
+    "consent",
+    "prisma",
+    "orm",
+    "database"
+  ],
   "license": "MIT",
+  "author": "Joyboy-dy",
+  "homepage": "https://github.com/Joyboy-dy/oknod/tree/main/packages/prisma#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Joyboy-dy/oknod.git",
+    "directory": "packages/prisma"
+  },
+  "bugs": {
+    "url": "https://github.com/Joyboy-dy/oknod/issues"
+  },
+  "type": "module",
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",

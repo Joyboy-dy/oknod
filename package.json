@@ -1,6 +1,12 @@
 {
   "name": "oknod",
   "private": true,
+  "description": "Open-source cookie consent SDK with signed proofs of acceptance, stored in your own database.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Joyboy-dy/oknod.git"
+  },
   "type": "module",
   "workspaces": [
     "packages/*"

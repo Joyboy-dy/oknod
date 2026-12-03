@@ -1,8 +1,34 @@
 {
   "name": "@oknod/drizzle",
   "version": "0.0.0",
-  "type": "module",
+  "description": "Drizzle ORM storage adapter for oknod consent proofs (PostgreSQL, MySQL, SQLite).",
+  "keywords": [
+    "cookie-consent",
+    "consent-management",
+    "gdpr",
+    "rgpd",
+    "eprivacy",
+    "cnil",
+    "privacy",
+    "consent",
+    "drizzle",
+    "drizzle-orm",
+    "postgresql",
+    "mysql",
+    "sqlite"
+  ],
   "license": "MIT",
+  "author": "Joyboy-dy",
+  "homepage": "https://github.com/Joyboy-dy/oknod/tree/main/packages/drizzle#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Joyboy-dy/oknod.git",
+    "directory": "packages/drizzle"
+  },
+  "bugs": {
+    "url": "https://github.com/Joyboy-dy/oknod/issues"
+  },
+  "type": "module",
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
