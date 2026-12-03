@@ -180,7 +180,7 @@ test("missing privacyPolicyUrl: no link and one warning", () => {
   expect(banner().querySelector("a")).toBeNull();
   expect(warn).toHaveBeenCalledTimes(1);
   expect(warn.mock.calls[0]?.[0]).toBe(
-    "[oknod] privacyPolicyUrl is missing: add it to your config so the banner can link to your privacy policy.",
+    "[oknod] privacyPolicyUrl is missing or not a safe URL: set an http(s) or relative URL so the banner can link to your privacy policy.",
   );
 });
 
@@ -215,4 +215,50 @@ test("theme is applied on the widget root", () => {
   mount();
   const root = banner().querySelector(".ok-root") as HTMLElement;
   expect(root.style.getPropertyValue("--ok-primary")).not.toBe("");
+});
+
+test("reconnecting the banner does not double the click handler", () => {
+  mount();
+  const el = banner();
+  el.remove();
+  document.body.appendChild(el);
+  btn("Tout accepter").click();
+  expect(fetchMock).toHaveBeenCalledTimes(1);
+});
+
+test("mountWidgets twice mounts one of each element", () => {
+  const q: (() => void)[] = [];
+  w.requestIdleCallback = (f: () => void) => q.push(f);
+  const o = init(cfg);
+  mountWidgets(o);
+  mountWidgets(o);
+  for (const f of q) f();
+  for (const tag of ["oknod-banner", "oknod-preferences", "oknod-trigger"])
+    expect(document.querySelectorAll(tag).length).toBe(1);
+});
+
+test("unsafe schemes are rejected and warned", () => {
+  for (const u of ["data:text/html,x", "vbscript:x", "java	script:alert(1)"]) {
+    resetOknod();
+    document.body.innerHTML = "";
+    warn.mockClear();
+    mount({ ...cfg, privacyPolicyUrl: u });
+    expect(banner().querySelector("a"), u).toBeNull();
+    expect(warn).toHaveBeenCalledTimes(1);
+  }
+});
+
+test("category name and description are escaped in C", () => {
+  mount(
+    {
+      ...cfg,
+      texts: {
+        "cat:analytics": "<img src=x onerror=1>",
+        "cat:analytics:desc": "<script>1</script>",
+      },
+    },
+    "modal",
+  );
+  expect(banner().querySelector("img, script")).toBeNull();
+  expect(banner().textContent).toContain("<img src=x onerror=1>");
 });

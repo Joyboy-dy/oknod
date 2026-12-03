@@ -92,16 +92,35 @@ try {
     );
     assert.equal(a, b);
     assert.ok(a);
+    return a;
   };
 
   // Format A: equal refuse/accept
   let page = await open("banner");
-  await same(page, false); // A: content-sized, so width follows the label
+  console.log("A", await same(page, true));
+  await page.setViewportSize({ width: 375, height: 700 });
+  const pos = await page.$$eval("oknod-banner .ok-actions button", (bs) =>
+    bs.map((b) => b.getBoundingClientRect()),
+  );
+  const [cu, re, ac] = pos;
+  assert.ok(cu && re && ac);
+  assert.ok(cu.top >= re.bottom, "A mobile: Personnaliser sits below");
+  assert.ok(cu.width > re.width * 1.8, "A mobile: Personnaliser full width");
+  assert.equal(re.width, ac.width);
+  await page.close();
+
+  page = await open("corner");
+  console.log("B", await same(page, true));
+  const [rb, , ob] = await page.$$eval(
+    "oknod-banner .ok-actions button",
+    (bs) => bs.map((b) => b.getBoundingClientRect()),
+  );
+  assert.ok(rb && ob && ob.width > rb.width * 1.9, "B outline full width");
   await page.close();
 
   // Format C: equal buttons, focus trapped, Escape refuses
   page = await open("modal");
-  await same(page);
+  console.log("C", await same(page, true));
   assert.equal(
     await page.evaluate(() => !!document.querySelector("dialog[open]")),
     true,

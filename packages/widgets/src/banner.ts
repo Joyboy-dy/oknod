@@ -38,16 +38,31 @@ const Base = (globalThis.HTMLElement ?? class {}) as typeof HTMLElement;
 
 class OknodBanner extends Base {
   #off?: () => void;
+  #o?: Oknod;
+
+  constructor() {
+    super();
+    this.addEventListener("click", (e) => {
+      const o = this.#o;
+      const act = (e.target as Element)
+        .closest?.("[data-act]")
+        ?.getAttribute("data-act");
+      if (act === "accept") o?.acceptAll("banner");
+      else if (act === "reject") o?.rejectAll("banner");
+      else if (act === "custom") o?.openPreferences();
+    });
+  }
 
   connectedCallback() {
     const o = bound;
     if (o?.status() !== "unknown" || this.#off) return;
+    this.#o = o;
     const c = o.config;
     const url = safeUrl(c.privacyPolicyUrl);
-    if (!c.privacyPolicyUrl && !warned.has(c)) {
+    if (!url && !warned.has(c)) {
       warned.add(c);
       console.warn(
-        "[oknod] privacyPolicyUrl is missing: add it to your config so the banner can link to your privacy policy.",
+        "[oknod] privacyPolicyUrl is missing or not a safe URL: set an http(s) or relative URL so the banner can link to your privacy policy.",
       );
     }
     const variant = this.getAttribute("variant");
@@ -70,7 +85,7 @@ class OknodBanner extends Base {
 <ul class="ok-cats">${cats
         .map((k) => {
           const { name, desc } = categoryText(c, k);
-          return `<li class="ok-row">${ICONS[CAT_ICON[k] ?? "cookie"]}<div><div class="ok-cat-name">${esc(name)}</div><p>${esc(desc)}</p></div></li>`;
+          return `<li class="ok-row">${ICONS[Object.hasOwn(CAT_ICON, k) ? (CAT_ICON[k] as keyof typeof ICONS) : "cookie"]}<div><div class="ok-cat-name">${esc(name)}</div><p>${esc(desc)}</p></div></li>`;
         })
         .join("")}</ul>
 <div class="ok-actions ok-actions--2">${refuse}${accept}${custom("chooseByCategory")}</div>
@@ -89,14 +104,6 @@ class OknodBanner extends Base {
     this.innerHTML = html;
     const root = this.firstElementChild as HTMLElement;
     applyTheme(root, resolveTheme());
-    this.addEventListener("click", (e) => {
-      const act = (e.target as Element)
-        .closest?.("[data-act]")
-        ?.getAttribute("data-act");
-      if (act === "accept") o.acceptAll("banner");
-      else if (act === "reject") o.rejectAll("banner");
-      else if (act === "custom") o.openPreferences();
-    });
     this.#off = o.on("change", () => this.remove());
     if (variant === "modal") this.#openDialog(root as HTMLDialogElement, o);
   }
@@ -123,7 +130,7 @@ class OknodBanner extends Base {
       if (e.key !== "Tab") return;
       const f = Array.from(d.querySelectorAll<HTMLElement>("button,a[href]"));
       const edge = f[e.shiftKey ? 0 : f.length - 1];
-      if (document.activeElement === edge) {
+      if (document.activeElement === edge || document.activeElement === d) {
         e.preventDefault();
         f[e.shiftKey ? f.length - 1 : 0]?.focus();
       }
@@ -157,7 +164,12 @@ export function mountWidgets(
   const variant = opts.variant ?? w?.variant ?? "banner";
   const position = opts.position ?? w?.position ?? "bottom";
   const mount = () => {
+    if (!document.body) {
+      document.addEventListener("DOMContentLoaded", mount, { once: true });
+      return;
+    }
     const add = (tag: string, attrs: Record<string, string> = {}) => {
+      if (document.querySelector(tag)) return;
       const el = document.createElement(tag);
       for (const k in attrs) el.setAttribute(k, attrs[k] as string);
       document.body.appendChild(el);

@@ -19,11 +19,11 @@ ${R}.ok-dialog--c{width:min(520px,calc(100vw - 32px))}
 ${R} .ok-bar-in{display:flex;align-items:center;justify-content:space-between;gap:24px;max-width:1200px;margin:0 auto}
 ${R} .ok-bar-text{display:flex;align-items:flex-start;gap:12px;flex:1;min-width:0}
 ${R} .ok-bar-text svg{flex:none;margin-top:1px}
-${R} .ok-bar .ok-actions{margin-top:0;flex-wrap:nowrap;flex:none}
+${R}.ok-bar .ok-actions{display:grid;grid-template-columns:auto 1fr 1fr;margin-top:0;flex:none}
 ${R} .ok-title{display:flex;align-items:center;gap:8px}
 ${R} .ok-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
-${R} .ok-card p,${R} .ok-dialog p{margin-top:8px}
-${R} .ok-actions--2{display:grid;grid-template-columns:1fr 1fr}
+${R}.ok-card p,${R}.ok-dialog p{margin-top:8px}
+${R} .ok-actions.ok-actions--2{display:grid;grid-template-columns:1fr 1fr}
 ${R} .ok-actions--2 .ok-btn--outline{grid-column:1/-1}
 ${R} .ok-cats{margin-top:16px}
 ${R} .ok-cats .ok-row{justify-content:flex-start;align-items:flex-start}
@@ -54,8 +54,8 @@ ${R} .ok-services li{display:flex;justify-content:space-between;gap:12px;margin-
 ${R} .ok-services code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px}
 ${R} .ok-tip{position:absolute;padding:6px 10px;border-radius:8px;background:var(--ok-fg);color:var(--ok-bg);font-size:12px;line-height:16px}
 ${R} :focus-visible{outline:2px solid var(--ok-ring);outline-offset:2px}
-@media (max-width:639px){${R} .ok-bar-in{flex-direction:column;align-items:stretch;gap:12px}${R} .ok-bar .ok-actions{display:grid;grid-template-columns:1fr 1fr;flex-wrap:wrap}${R} .ok-bar .ok-actions .ok-btn--outline{grid-column:1/-1;order:3}}
-@media (max-width:479px){${R} .ok-btn{height:48px}${R} .ok-btn--link{height:auto}${R} .ok-actions{display:grid;grid-template-columns:1fr 1fr}${R} .ok-actions .ok-btn--outline{grid-column:1/-1}}
+@media (max-width:639px){${R} .ok-bar-in{flex-direction:column;align-items:stretch;gap:12px}${R}.ok-bar .ok-actions{grid-template-columns:1fr 1fr}${R}.ok-bar .ok-actions .ok-btn--outline{grid-column:1/-1;order:3}}
+@media (max-width:479px){${R} .ok-btn{height:48px}${R} .ok-btn--link{height:auto;min-height:48px}${R} .ok-actions{display:grid;grid-template-columns:1fr 1fr}${R} .ok-actions .ok-btn--outline{grid-column:1/-1}}
 @media (prefers-reduced-motion:reduce){${R} *,${R} *::before,${R} *::after{transition:none!important;animation:none!important}}
 `.trim();
 
