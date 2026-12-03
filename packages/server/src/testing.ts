@@ -107,6 +107,30 @@ export function runStorageContract(
       expect(await ids()).toEqual(["a", "u"]);
     });
 
+    test("subjectType filter applies before limit", async () => {
+      const { storage, mk } = await setup();
+      await storage.insert(
+        await mk({
+          id: "u",
+          subjectType: "user",
+          createdAt: "2026-12-03T10:00:00.000Z",
+        }),
+      );
+      await storage.insert(
+        await mk({
+          id: "a",
+          subjectType: "anonymous",
+          createdAt: "2026-12-03T10:00:01.000Z",
+        }),
+      );
+      const got = await storage.list({
+        subjectId: "s1",
+        subjectType: "user",
+        limit: 1,
+      });
+      expect(got.map((p) => p.id)).toEqual(["u"]);
+    });
+
     test("defaults to a limit of 100", async () => {
       const { storage, mk } = await setup();
       const base = Date.parse("2026-12-03T10:00:00.000Z");

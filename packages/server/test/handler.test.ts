@@ -252,7 +252,7 @@ test("recordAcceptance", async () => {
     }),
   ).rejects.toBeInstanceOf(OknodBadRequest);
   await expect(t([["ghost", "1"]], "checkbox")).rejects.toThrow();
-  expect(
+  await expect(
     server.recordAcceptance({ subjectId: "u1", token: "!!" }),
   ).rejects.toThrow();
 });
@@ -387,6 +387,34 @@ test("body cap: stream without content-length, and lying header", async () => {
   expect(await all("a1")).toEqual([]);
   const r3 = await post("/consent", consent, { "content-length": "abc" });
   expect(r3.status).toBe(400);
+});
+
+test("body cap: endless stream is cancelled, even if cancel rejects", async () => {
+  for (const cancelFails of [false, true]) {
+    let cancelled = false;
+    let sent = 0;
+    const stream = new ReadableStream({
+      pull(c) {
+        sent++;
+        c.enqueue(new TextEncoder().encode("x".repeat(1000)));
+      },
+      cancel() {
+        cancelled = true;
+        if (cancelFails) throw new Error("boom");
+      },
+    });
+    const r = await server.handler(
+      new Request(`${B}/consent`, {
+        method: "POST",
+        body: stream,
+        duplex: "half",
+      } as RequestInit),
+    );
+    expect(r.status).toBe(413);
+    expect(cancelled).toBe(true);
+    expect(sent).toBeLessThan(50);
+    expect(await all("a1")).toEqual([]);
+  }
 });
 
 test("getSubject resolved once per request, never for /keys", async () => {

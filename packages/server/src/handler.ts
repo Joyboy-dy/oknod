@@ -188,7 +188,7 @@ export async function createOknodServer(
       if (!r || r.done) break;
       total += r.value.byteLength;
       if (total > MAX_BODY) {
-        await reader?.cancel();
+        await reader?.cancel().catch(() => {});
         throw err(413, "payload_too_large");
       }
       chunks.push(r.value);
