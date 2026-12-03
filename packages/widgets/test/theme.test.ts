@@ -58,3 +58,20 @@ test("applyTheme writes --ok-* including ring", () => {
     expect(el.style.getPropertyValue(`--ok-${k}`), k).not.toBe("");
   expect(el.style.getPropertyValue("--ok-ring")).toBe("#18181b");
 });
+
+test("prefers-color-scheme dark via matchMedia", () => {
+  const orig = window.matchMedia;
+  window.matchMedia = ((q: string) => ({
+    matches: q.includes("dark"),
+  })) as typeof window.matchMedia;
+  try {
+    expect(resolveTheme().bg).toBe("#18181b");
+  } finally {
+    window.matchMedia = orig;
+  }
+});
+
+test("HSL with alpha is wrapped", () => {
+  root.style.setProperty("--background", "0 0% 100% / 50%");
+  expect(resolveTheme().bg).toBe("hsl(0 0% 100% / 50%)");
+});

@@ -28,3 +28,11 @@ test("CSS honours the spec values", () => {
   expect(CSS).toContain("prefers-reduced-motion:reduce");
   expect(CSS).toContain("focus-visible");
 });
+
+test("CSS avoids pitfalls: font shorthand with var(), structural selectors on buttons", () => {
+  expect(CSS).not.toMatch(/(^|[;{])font:[^;}]*var\(/);
+  expect(CSS).toMatch(/\.ok-btn\{box-sizing:border-box/);
+  expect(CSS).not.toMatch(
+    /\.ok-btn[^{]*:(first|last|nth)-child|:(first|last|nth)-child[^{]*\.ok-btn/,
+  );
+});
