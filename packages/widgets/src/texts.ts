@@ -3,6 +3,7 @@ import type { NormalizedConfig } from "@oknod/core";
 export type TextKey =
   | "title"
   | "body"
+  | "bodyShort"
   | "policyLink"
   | "learnMore"
   | "customize"
@@ -42,6 +43,8 @@ export const TEXTS: Record<"fr" | "en", Record<TextKey, string>> = {
   fr: {
     title: "Vos choix sur les cookies",
     body: "Nous utilisons des cookies pour mesurer l'audience et améliorer le site. Vous pouvez tout accepter, tout refuser ou choisir par catégorie. Votre choix est gardé 13 mois.",
+    bodyShort:
+      "Nous utilisons des cookies pour mesurer l'audience. Rien n'est déposé tant que vous n'avez pas choisi.",
     policyLink: "Politique de confidentialité",
     learnMore: "En savoir plus",
     customize: "Personnaliser",
@@ -84,6 +87,8 @@ export const TEXTS: Record<"fr" | "en", Record<TextKey, string>> = {
   en: {
     title: "Your cookie choices",
     body: "We use cookies to measure audience and improve the site. You can accept all, reject all or choose by category. Your choice is kept for 13 months.",
+    bodyShort:
+      "We use cookies to measure audience. Nothing is set until you have chosen.",
     policyLink: "Privacy policy",
     learnMore: "Learn more",
     customize: "Customize",

@@ -8,7 +8,7 @@ const cfg = (extra: Partial<OknodConfig> = {}) =>
 
 test("fr and en define the same keys, all non-empty", () => {
   const fr = Object.keys(TEXTS.fr).sort();
-  expect(fr.length).toBe(36);
+  expect(fr.length).toBe(37);
   expect(Object.keys(TEXTS.en).sort()).toEqual(fr);
   for (const l of ["fr", "en"] as const)
     for (const [k, v] of Object.entries(TEXTS[l]))
@@ -61,6 +61,8 @@ test("fr table is pinned to the brief", () => {
   expect(TEXTS.fr).toEqual({
     title: "Vos choix sur les cookies",
     body: "Nous utilisons des cookies pour mesurer l'audience et améliorer le site. Vous pouvez tout accepter, tout refuser ou choisir par catégorie. Votre choix est gardé 13 mois.",
+    bodyShort:
+      "Nous utilisons des cookies pour mesurer l'audience. Rien n'est déposé tant que vous n'avez pas choisi.",
     policyLink: "Politique de confidentialité",
     learnMore: "En savoir plus",
     customize: "Personnaliser",

@@ -1,0 +1,218 @@
+import "./dom";
+import { afterEach, beforeEach, expect, mock, spyOn, test } from "bun:test";
+import { init, type Oknod, type OknodConfig } from "@oknod/core";
+import { defineWidgets, mountWidgets } from "../src/banner.ts";
+import { resetOknod } from "./reset.ts";
+
+const w = window as unknown as Record<string, unknown>;
+const cfg: OknodConfig = {
+  cookiePolicyVersion: "1",
+  endpoint: "/api",
+  privacyPolicyUrl: "/privacy",
+  categories: { analytics: {}, marketing: {} },
+};
+const realFetch = globalThis.fetch;
+let fetchMock: ReturnType<typeof mock>;
+let warn: ReturnType<typeof spyOn>;
+let info: ReturnType<typeof spyOn>;
+
+beforeEach(() => {
+  resetOknod();
+  document.body.innerHTML = "";
+  for (const c of document.cookie.split(";"))
+    document.cookie = `${c.split("=")[0]?.trim()}=; Max-Age=0; Path=/`;
+  fetchMock = mock(async () => new Response("{}"));
+  globalThis.fetch = fetchMock as unknown as typeof fetch;
+  w.requestIdleCallback = (f: () => void) => {
+    f();
+    return 0;
+  };
+  warn = spyOn(console, "warn").mockImplementation(() => {});
+  info = spyOn(console, "info").mockImplementation(() => {});
+});
+afterEach(() => {
+  resetOknod();
+  globalThis.fetch = realFetch;
+  warn.mockRestore();
+  info.mockRestore();
+});
+
+const mount = (
+  c: OknodConfig = cfg,
+  v: "banner" | "corner" | "modal" = "banner",
+  position?: string,
+) => {
+  const o = init(c);
+  mountWidgets(o, { variant: v, position, trigger: false });
+  return o;
+};
+const banner = () => document.querySelector("oknod-banner") as HTMLElement;
+const btn = (label: string) =>
+  Array.from(banner().querySelectorAll("button")).find(
+    (b) => b.textContent?.trim() === label,
+  ) as HTMLButtonElement;
+const lastBody = () =>
+  JSON.parse(
+    (fetchMock.mock.calls.at(-1) as unknown as [string, RequestInit])[1]
+      .body as string,
+  );
+
+test("new visitor sees the banner; a valid cookie renders nothing", () => {
+  mount();
+  expect(banner().querySelector("button")).not.toBeNull();
+  resetOknod();
+  document.body.innerHTML = "";
+  const o = init(cfg);
+  o.acceptAll();
+  resetOknod();
+  document.body.innerHTML = "";
+  mountWidgets(init(cfg), { trigger: false });
+  expect(banner()?.children.length ?? 0).toBe(0);
+});
+
+for (const v of ["banner", "corner", "modal"] as const) {
+  test(`${v}: refuse and accept share the same className, policy link set`, () => {
+    mount(cfg, v);
+    expect(btn("Tout refuser").className).toBe(btn("Tout accepter").className);
+    expect(btn("Tout refuser").className).toContain("ok-btn--primary");
+    expect(banner().querySelector("a")?.getAttribute("href")).toBe("/privacy");
+  });
+  test(`${v}: accept stores consent, sends method banner, removes the banner`, () => {
+    const o = mount(cfg, v);
+    btn("Tout accepter").click();
+    expect(o.getConsent().analytics).toBe(true);
+    expect(lastBody().method).toBe("banner");
+    expect(banner()?.children.length ?? 0).toBe(0);
+  });
+}
+
+test("modal: Escape and 'Continuer sans accepter' reject with method banner", () => {
+  mount(cfg, "modal");
+  const d = banner().querySelector("dialog") as HTMLDialogElement;
+  d.dispatchEvent(new Event("cancel", { cancelable: true }));
+  expect(lastBody()).toMatchObject({ action: "reject_all", method: "banner" });
+  resetOknod();
+  document.body.innerHTML = "";
+  document.cookie = "oknod=; Max-Age=0; Path=/";
+  mount(cfg, "modal");
+  btn("Continuer sans accepter").click();
+  expect(lastBody()).toMatchObject({ action: "reject_all", method: "banner" });
+});
+
+test("modal: Escape keydown also rejects when showModal is missing", () => {
+  const proto = HTMLDialogElement.prototype as unknown as {
+    showModal?: unknown;
+  };
+  const real = proto.showModal;
+  proto.showModal = undefined;
+  try {
+    mount(cfg, "modal");
+    const d = banner().querySelector("dialog") as HTMLDialogElement;
+    expect(d.getAttribute("aria-modal")).toBe("true");
+    d.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+    expect(lastBody().action).toBe("reject_all");
+  } finally {
+    proto.showModal = real;
+  }
+});
+
+test("A and B do not take focus; C focuses its first button", () => {
+  for (const v of ["banner", "corner"] as const) {
+    mount(cfg, v);
+    expect(banner().contains(document.activeElement)).toBe(false);
+    resetOknod();
+    document.body.innerHTML = "";
+  }
+  mount(cfg, "modal");
+  expect(document.activeElement).toBe(banner().querySelector("button"));
+});
+
+test("A tab order: Personnaliser, Tout refuser, Tout accepter", () => {
+  mount();
+  expect(
+    Array.from(banner().querySelectorAll("button")).map((b) =>
+      b.textContent?.trim(),
+    ),
+  ).toEqual(["Personnaliser", "Tout refuser", "Tout accepter"]);
+});
+
+test("B and C order: refuse, accept, then the outline button", () => {
+  for (const v of ["corner", "modal"] as const) {
+    mount(cfg, v);
+    const labels = Array.from(
+      banner().querySelectorAll(".ok-actions button"),
+    ).map((b) => b.textContent?.trim());
+    expect(labels.slice(0, 2)).toEqual(["Tout refuser", "Tout accepter"]);
+    expect(labels).toHaveLength(3);
+    resetOknod();
+    document.body.innerHTML = "";
+  }
+});
+
+test("Personnaliser emits open-preferences", () => {
+  const o = mount();
+  const cb = mock(() => {});
+  o.on("open-preferences", cb);
+  btn("Personnaliser").click();
+  expect(cb).toHaveBeenCalledTimes(1);
+});
+
+test("config strings are escaped and javascript: URLs are refused", () => {
+  mount({
+    ...cfg,
+    privacyPolicyUrl: "javascript:alert(1)",
+    texts: { title: '<img src=x onerror="1">' },
+  });
+  expect(banner().querySelector("img")).toBeNull();
+  expect(banner().textContent).toContain("<img");
+  expect(banner().querySelector("a")).toBeNull();
+  resetOknod();
+  document.body.innerHTML = "";
+  mount({ ...cfg, privacyPolicyUrl: 'https://x.test/a"b' });
+  expect(banner().querySelector("a")?.getAttribute("href")).toBe(
+    'https://x.test/a"b',
+  );
+});
+
+test("missing privacyPolicyUrl: no link and one warning", () => {
+  const { privacyPolicyUrl: _, ...c } = cfg;
+  mount(c);
+  expect(banner().querySelector("a")).toBeNull();
+  expect(warn).toHaveBeenCalledTimes(1);
+  expect(warn.mock.calls[0]?.[0]).toBe(
+    "[oknod] privacyPolicyUrl is missing: add it to your config so the banner can link to your privacy policy.",
+  );
+});
+
+test("banner removes itself after a change from elsewhere and unsubscribes", () => {
+  const o = mount();
+  const el = banner();
+  o.set({ analytics: true });
+  expect(document.querySelector("oknod-banner")?.children.length ?? 0).toBe(0);
+  expect(el.isConnected).toBe(false);
+});
+
+test("mountWidgets: idle fallback, defaults from config.widget, defineWidgets once", () => {
+  w.requestIdleCallback = undefined;
+  const o = init({ ...cfg, widget: { variant: "corner" } });
+  mountWidgets(o);
+  expect(document.querySelector("oknod-banner")).toBeNull();
+  return new Promise<void>((done) =>
+    setTimeout(() => {
+      expect(banner().getAttribute("variant")).toBe("corner");
+      expect(document.querySelector("oknod-preferences")).not.toBeNull();
+      expect(document.querySelector("oknod-trigger")).not.toBeNull();
+      expect(document.getElementById("oknod-styles")).not.toBeNull();
+      const before = customElements.get("oknod-banner");
+      defineWidgets(o as Oknod);
+      expect(customElements.get("oknod-banner")).toBe(before);
+      done();
+    }, 20),
+  );
+});
+
+test("theme is applied on the widget root", () => {
+  mount();
+  const root = banner().querySelector(".ok-root") as HTMLElement;
+  expect(root.style.getPropertyValue("--ok-primary")).not.toBe("");
+});
