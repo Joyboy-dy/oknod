@@ -57,3 +57,12 @@ test("__proto__ document key stays an own key", () => {
   expect(Object.hasOwn(c.documents, "__proto__")).toBe(true);
   expect(Object.getPrototypeOf(c.documents)).toBe(Object.prototype);
 });
+
+test("endpoint loses trailing slashes", () => {
+  const c = (endpoint?: string) =>
+    normalizeConfig({ cookiePolicyVersion: "1", categories: {}, endpoint });
+  expect(c("/api/oknod/").endpoint).toBe("/api/oknod");
+  expect(c("/api/oknod//").endpoint).toBe("/api/oknod");
+  expect(c("/api/oknod").endpoint).toBe("/api/oknod");
+  expect(c().endpoint).toBeUndefined();
+});

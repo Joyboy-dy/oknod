@@ -38,14 +38,24 @@ export function prismaStorage(prisma: PrismaLike): OknodStorage {
       });
       // toISOString is exact: createdAt was always produced by toISOString (UTC, ms).
       return rows.map(
+        // Explicit mapping: extra app columns on the row must not reach verify().
         (r): Proof => ({
-          ...r,
-          createdAt: r.createdAt.toISOString(),
-          choices: r.choices ?? null,
+          id: r.id,
+          kind: r.kind,
+          subjectId: r.subjectId,
+          subjectType: r.subjectType,
+          documentId: r.documentId,
+          documentVersion: r.documentVersion,
           documentHash: r.documentHash ?? null,
+          action: r.action,
+          choices: r.choices ?? null,
+          method: r.method,
           locale: r.locale ?? null,
           userAgent: r.userAgent ?? null,
           ipHash: r.ipHash ?? null,
+          createdAt: r.createdAt.toISOString(),
+          keyId: r.keyId,
+          signature: r.signature,
         }),
       );
     },

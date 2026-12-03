@@ -116,6 +116,49 @@ test("identify posts with credentials and never throws", async () => {
   ];
   expect(url).toBe("/api/identify");
   expect(opts.credentials).toBe("include");
+  expect(opts.headers).toEqual({ "content-type": "application/json" });
+  expect(opts.body).toBe("{}");
+});
+
+test("reject after a policy change still deletes tracker cookies", async () => {
+  init(base).acceptAll();
+  const o = init({ ...base, cookiePolicyVersion: "2" }); // old consent is outdated: all false
+  expect(o.status()).toBe("unknown");
+  document.cookie = "_ga_X=1; Path=/";
+  o.rejectAll();
+  await Bun.sleep(5);
+  expect(document.cookie).not.toContain("_ga_X");
+});
+
+test("reloadOnWithdraw persists the proof in the queue before reloading", () => {
+  Object.defineProperty(window.location, "reload", {
+    value: () => {},
+    configurable: true,
+  });
+  const o = init({ ...base, reloadOnWithdraw: true });
+  o.acceptAll();
+  fetchMock.mockClear();
+  sessionStorage.clear();
+  o.rejectAll();
+  const q = JSON.parse(sessionStorage.getItem("oknod:queue") ?? "[]");
+  expect(q.map((i: { p: { action: string } }) => i.p.action)).toEqual([
+    "reject_all",
+  ]);
+  expect(fetchMock).not.toHaveBeenCalled();
+});
+
+test("returning visitor: valid consent cookie activates scripts and updates gtag at init", () => {
+  init(base).acceptAll();
+  document.body.innerHTML = `<script type="text/plain" data-oknod="analytics">window.__a=2</script>`;
+  const gtag = mock(() => {});
+  w.gtag = gtag;
+  init(base);
+  expect(w.__a).toBe(2);
+  expect(gtag).toHaveBeenCalledWith(
+    "consent",
+    "update",
+    expect.objectContaining({ analytics_storage: "granted" }),
+  );
 });
 
 test("startDevWatch warns once per undeclared cookie and for foreign scripts", async () => {

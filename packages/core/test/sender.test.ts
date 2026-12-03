@@ -81,3 +81,15 @@ test("a send failing during an in-flight flush keeps both proofs", async () => {
     "new",
   ]);
 });
+
+test("4xx is dropped at once with one warning, 5xx and network errors are queued", async () => {
+  await createSender("/api", res(400)).send(p);
+  expect(queue()).toEqual([]);
+  expect(warn).toHaveBeenCalledTimes(1);
+  await createSender("/api", res(503)).send(p);
+  expect(queue().length).toBe(1);
+  // a queued proof that now gets a 4xx is dropped by flush, not retried
+  await createSender("/api", res(409)).flush();
+  expect(queue()).toEqual([]);
+  expect(warn).toHaveBeenCalledTimes(2);
+});

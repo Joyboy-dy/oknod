@@ -96,4 +96,32 @@ describe("prismaStorage safety", () => {
     await expect(st.list({ subjectId: undefined as any })).rejects.toThrow();
     await expect(st.list({ subjectId: "" })).rejects.toThrow();
   });
+
+  test("list returns exactly the proof fields, not extra app columns", async () => {
+    const fake = fakePrisma();
+    const find = fake.oknodProof.findMany;
+    fake.oknodProof.findMany = async (a) =>
+      (await find(a)).map((r) => ({ ...r, tenantId: "t1", updatedAt: 1 }));
+    const st = prismaStorage(fake);
+    await st.insert({
+      id: "01",
+      kind: "cookies",
+      subjectId: "s",
+      subjectType: "anonymous",
+      documentId: "cookies",
+      documentVersion: "1",
+      documentHash: null,
+      action: "accept_all",
+      choices: { necessary: true },
+      method: "banner",
+      locale: null,
+      userAgent: null,
+      ipHash: null,
+      createdAt: "2026-01-01T00:00:00.000Z",
+      keyId: "k",
+      signature: "sig",
+    });
+    const [p] = await st.list({ subjectId: "s" });
+    expect(Object.keys(p ?? {}).sort()).toEqual([...FIELDS].sort());
+  });
 });

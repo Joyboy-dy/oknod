@@ -32,17 +32,19 @@ export function createSender(
   endpoint: string | undefined,
   fetchImpl: typeof fetch = fetch,
 ) {
+  // true = done (stored, or a 4xx that can never succeed); false = retry later
   const post = async (p: ConsentPayload): Promise<boolean> => {
     try {
-      return (
-        await fetchImpl(`${endpoint}/consent`, {
-          method: "POST",
-          keepalive: true,
-          credentials: "include",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify(p),
-        })
-      ).ok;
+      const r = await fetchImpl(`${endpoint}/consent`, {
+        method: "POST",
+        keepalive: true,
+        credentials: "include",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(p),
+      });
+      if (r.status >= 500) return false;
+      if (!r.ok) console.warn(`oknod: proof rejected (${r.status}), dropped`);
+      return true;
     } catch {
       return false;
     }
@@ -50,6 +52,9 @@ export function createSender(
   return {
     async send(p: ConsentPayload): Promise<void> {
       if (endpoint && !(await post(p))) save([...load(), { p, attempts: 1 }]);
+    },
+    enqueue(p: ConsentPayload): void {
+      if (endpoint) save([...load(), { p, attempts: 1 }]);
     },
     async flush(): Promise<void> {
       if (!endpoint) return;

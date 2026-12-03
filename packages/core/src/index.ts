@@ -46,22 +46,25 @@ export function init(input: OknodConfig): Oknod {
   if (store.status() === "decided") apply(prev);
   store.on("change", (choices, action, method) => {
     apply(choices);
-    const out = config.services.filter(
-      (s) => prev[s.category] && !choices[s.category],
-    );
+    // Delete every refused service's cookies, even if `prev` was already all false
+    // (outdated or expired consent); only a real withdrawal reloads the page.
+    const refused = config.services.filter((s) => !choices[s.category]);
+    const withdrawn = refused.some((s) => prev[s.category]);
     prev = choices;
-    if (out.length) {
-      deleteCookies(out.flatMap((s) => s.cookies ?? []));
-      if (config.reloadOnWithdraw) location.reload();
-    }
-    void sender.send({
+    deleteCookies(refused.flatMap((s) => s.cookies ?? []));
+    const payload: ConsentPayload = {
       anonymousId: store.anonymousId(),
       action: action as ConsentPayload["action"],
       method: method as ConsentPayload["method"],
       choices,
       policyVersion: config.cookiePolicyVersion,
       locale: config.locale,
-    });
+    };
+    if (withdrawn && config.reloadOnWithdraw) {
+      // the reload would cancel the request: queue it, flush() sends it on the next page
+      sender.enqueue(payload);
+      location.reload();
+    } else void sender.send(payload);
   });
   return {
     getConsent: store.get,
@@ -86,6 +89,8 @@ export function init(input: OknodConfig): Oknod {
         await fetch(`${config.endpoint}/identify`, {
           method: "POST",
           credentials: "include",
+          headers: { "content-type": "application/json" },
+          body: "{}",
         });
       } catch {}
     },

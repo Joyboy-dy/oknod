@@ -100,6 +100,7 @@ export function normalizeConfig(input: OknodConfig): NormalizedConfig {
   const documents = Object.fromEntries(docs);
   return {
     ...input,
+    ...(input.endpoint && { endpoint: input.endpoint.replace(/\/+$/, "") }),
     locale: input.locale ?? "fr",
     cookiePolicyVersion: v,
     consentMaxAgeDays: age,
