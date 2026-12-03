@@ -89,6 +89,20 @@ try {
     false,
     "tooltip hidden otherwise",
   );
+  await page.locator("body").focus();
+  await page.keyboard.press("Tab");
+  assert.equal(
+    await page.evaluate(() =>
+      document.activeElement?.matches("button.ok-trigger"),
+    ),
+    true,
+    "Tab reaches the trigger",
+  );
+  assert.equal(
+    await page.locator("oknod-trigger [role=tooltip]").isVisible(),
+    true,
+    "tooltip on keyboard focus",
+  );
 
   await trigger.click();
   await page.waitForSelector("oknod-preferences dialog[open]");
@@ -99,8 +113,10 @@ try {
     { timeout: 3000 },
   );
   assert.equal(
-    await page.evaluate(() => document.activeElement?.className),
-    "ok-icon-btn ok-trigger",
+    await page.evaluate(() =>
+      document.activeElement?.classList.contains("ok-trigger"),
+    ),
+    true,
     "focus returns to the trigger",
   );
   await page.close();

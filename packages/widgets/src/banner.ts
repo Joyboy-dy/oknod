@@ -106,6 +106,7 @@ class OknodBanner extends Base {
   #clear() {
     this.#off?.();
     this.#off = undefined;
+    this.querySelector("dialog")?.close();
     this.replaceChildren();
   }
 
@@ -134,7 +135,6 @@ export function mountWidgets(
   } = {},
 ): void {
   defineWidgets(oknod);
-  injectStyles();
   const w = oknod.config.widget;
   const variant = opts.variant ?? w?.variant ?? "banner";
   const position = opts.position ?? w?.position ?? "bottom";

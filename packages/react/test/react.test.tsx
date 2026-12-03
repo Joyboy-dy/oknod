@@ -1,12 +1,13 @@
 import "../../widgets/test/dom.ts";
 import { afterEach, beforeEach, expect, mock, spyOn, test } from "bun:test";
-import type { OknodConfig } from "@oknod/core";
+import { init, type OknodConfig } from "@oknod/core";
 import { act, StrictMode, Suspense } from "react";
 import { createRoot, hydrateRoot, type Root } from "react-dom/client";
 import { renderToString } from "react-dom/server";
 
 // The custom-element registry is per process: load widgets from source (like the widgets tests) so the built copy never claims the tags first.
 mock.module("@oknod/widgets", () => require("../../widgets/src/index.ts"));
+const { defineWidgets } = await import("@oknod/widgets");
 const {
   ConsentGate,
   CookieBanner,
@@ -189,10 +190,9 @@ test("PolicyAcceptance renders nothing on the server and the element with string
 });
 
 test("hydration inside Suspense with an upgraded element logs no error", async () => {
+  const hcfg = { ...cfg, documents: { terms: { version: "1", url: "/t" } } };
   const tree = (
-    <OknodProvider
-      config={{ ...cfg, documents: { terms: { version: "1", url: "/t" } } }}
-    >
+    <OknodProvider config={hcfg} widgets={false}>
       <Suspense fallback={null}>
         <CookieBanner />
         <PolicyAcceptance documents={["terms"]} />
@@ -202,19 +202,31 @@ test("hydration inside Suspense with an upgraded element logs no error", async (
   const html = renderToString(tree);
   const err = spyOn(console, "error").mockImplementation(() => {});
   act(() => root.unmount());
+  // Self-contained: the tags are defined and upgraded before React hydrates.
+  defineWidgets(init(hcfg));
   host.innerHTML = html;
+  const probe = document.createElement("oknod-policy-acceptance");
+  probe.setAttribute("documents", "terms");
+  document.body.appendChild(probe);
+  expect(probe.children.length).toBeGreaterThan(0);
   let r: Root | undefined;
   const errors: unknown[] = [];
-  await act(async () => {
-    r = hydrateRoot(host, tree, { onRecoverableError: (e) => errors.push(e) });
-    await new Promise((x) => setTimeout(x, 30));
-  });
-  expect(errors).toEqual([]);
-  expect(err).not.toHaveBeenCalled();
-  expect(document.querySelectorAll("oknod-banner").length).toBeGreaterThan(0);
-  act(() => r?.unmount());
-  err.mockRestore();
-  root = createRoot(host);
+  try {
+    await act(async () => {
+      r = hydrateRoot(host, tree, {
+        onRecoverableError: (e) => errors.push(e),
+      });
+      await new Promise((x) => setTimeout(x, 30));
+    });
+    expect(errors).toEqual([]);
+    expect(err).not.toHaveBeenCalled();
+    expect(host.querySelector("oknod-banner")).not.toBeNull();
+  } finally {
+    probe.remove();
+    act(() => r?.unmount());
+    err.mockRestore();
+    root = createRoot(host);
+  }
 });
 
 test("unmounting a CookieBanner after accept does not throw", async () => {

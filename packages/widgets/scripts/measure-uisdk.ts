@@ -1,8 +1,12 @@
 // Usage: bun packages/widgets/scripts/measure-uisdk.ts
 // Bundles entries in memory (minify, browser, side effects kept) and prints gzip bytes.
+import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
 
-const root = new URL("..", import.meta.url).pathname.replace(/^\/(\w:)/, "$1");
+const root = fileURLToPath(new URL("..", import.meta.url)).replace(
+  /[\\/]$/,
+  "",
+);
 const size = async (imports: string[]) => {
   const entry = `${root}/entry-measure.tmp.ts`;
   await Bun.write(
