@@ -45,7 +45,12 @@ export function deleteCookies(
   patterns: string[],
   doc: Document = document,
 ): void {
-  const host = doc.location?.hostname;
+  const host = doc.location?.hostname ?? "";
+  const labels = host.split(".");
+  // Parent domains down to two labels; none for IPs and single-label hosts.
+  const domains = /^[\d.]+$|:/.test(host)
+    ? []
+    : labels.slice(0, -1).map((_, i) => `.${labels.slice(i).join(".")}`);
   for (const part of doc.cookie.split(";")) {
     const name = part.split("=")[0]?.trim();
     if (!name || name === COOKIE) continue;
@@ -55,7 +60,8 @@ export function deleteCookies(
       )
     )
       continue;
-    doc.cookie = `${name}=; Max-Age=0; Path=/`;
-    if (host) doc.cookie = `${name}=; Max-Age=0; Path=/; Domain=.${host}`;
+    const kill = `${name}=; Max-Age=0; Path=/`;
+    doc.cookie = kill;
+    for (const d of domains) doc.cookie = `${kill}; Domain=${d}`;
   }
 }

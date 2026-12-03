@@ -59,5 +59,41 @@ test("deleteCookies handles exact, wildcard, and spares oknod", () => {
   expect(document.cookie).toContain("oknod=x");
   expect(document.cookie).toContain("session=1");
   // happy-dom leaves an empty-valued cookie on Max-Age=0 without Domain; browsers drop it
-  expect(document.cookie).not.toMatch(/_gaw*=[^;]/);
+  expect(document.cookie).not.toMatch(/(^|; )_ga(_\w+)?=[^;]/);
+});
+
+const fake = (hostname: string, cookie: string) => {
+  const writes: string[] = [];
+  const doc = {
+    location: { hostname },
+    get cookie() {
+      return cookie;
+    },
+    set cookie(v: string) {
+      writes.push(v);
+    },
+  } as unknown as Document;
+  return { doc, writes };
+};
+
+test("deleteCookies writes host-only and parent-domain deletions", () => {
+  const { doc, writes } = fake(
+    "www.example.com",
+    "_ga=1; _ga_ABC=1; oknod=x; session=1",
+  );
+  deleteCookies(["_ga", "_ga_*"], doc);
+  const kill = (n: string) => [
+    `${n}=; Max-Age=0; Path=/`,
+    `${n}=; Max-Age=0; Path=/; Domain=.www.example.com`,
+    `${n}=; Max-Age=0; Path=/; Domain=.example.com`,
+  ];
+  expect(writes).toEqual([...kill("_ga"), ...kill("_ga_ABC")]);
+});
+
+test("deleteCookies skips Domain for IPs and single-label hosts", () => {
+  for (const h of ["127.0.0.1", "localhost"]) {
+    const { doc, writes } = fake(h, "_ga=1");
+    deleteCookies(["_ga"], doc);
+    expect(writes).toEqual(["_ga=; Max-Age=0; Path=/"]);
+  }
 });
