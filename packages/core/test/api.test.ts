@@ -217,8 +217,8 @@ test("init is idempotent: same instance and store, one warning, one proof sent",
   const b = init(base);
   expect(b).toBe(a);
   expect(warn).toHaveBeenCalledTimes(1);
-  expect(String(warn.mock.calls[0]?.[0])).toStartWith(
-    "[oknod] init() was called again and the new config was ignored",
+  expect(warn.mock.calls[0]?.[0]).toBe(
+    "[oknod] init() was called again and the new config was ignored: the first instance is reused; call init() once at app start, or reload the page to apply config changes.",
   );
   a.acceptAll();
   await Promise.resolve();
