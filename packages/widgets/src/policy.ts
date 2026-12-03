@@ -9,34 +9,73 @@ const Base = (globalThis.HTMLElement ?? class {}) as typeof HTMLElement;
 class OknodPolicy extends Base {
   static observedAttributes = ["documents", "mode", "optional"];
   #key = "";
-  #checked = false;
+  #token = "";
+  #form: HTMLFormElement | null = null;
 
   constructor() {
     super();
-    this.addEventListener("change", (e) => {
-      if (!(e.target as Element).matches?.("input[type=checkbox]")) return;
-      this.#checked = (e.target as HTMLInputElement).checked;
-      this.#sync();
-    });
+    this.addEventListener("change", () => this.#sync());
   }
 
   connectedCallback() {
+    this.#form = this.closest("form");
+    this.#form?.addEventListener("reset", this.#onReset);
+    this.#form?.addEventListener("formdata", this.#onFormData);
     this.#render();
+  }
+
+  disconnectedCallback() {
+    this.#form?.removeEventListener("reset", this.#onReset);
+    this.#form?.removeEventListener("formdata", this.#onFormData);
+    this.#form = null;
   }
 
   attributeChangedCallback() {
     if (this.isConnected) this.#render();
   }
 
-  #sync() {
-    const h = this.querySelector<HTMLInputElement>("input[type=hidden]");
-    if (h) h.value = this.#checked ? this.#token : "";
+  get #box() {
+    return this.querySelector<HTMLInputElement>("input[type=checkbox]");
   }
 
-  #token = "";
+  get #hidden() {
+    return this.querySelector<HTMLInputElement>("input[type=hidden]");
+  }
+
+  // Always derived from the live checkbox, never cached.
+  get #live() {
+    const box = this.#box;
+    return !box || box.checked ? this.#token : "";
+  }
+
+  #sync() {
+    const h = this.#hidden;
+    if (h) h.value = this.#live;
+  }
+
+  // reset restores the checkbox after the event: re-sync on the next tick.
+  #onReset = () => setTimeout(() => this.#sync(), 0);
+
+  // Programmatic `checked = ...` fires no event: fix this element's entry when the form data is built.
+  #onFormData = (e: FormDataEvent) => {
+    const h = this.#hidden;
+    if (!h || !this.#form) return;
+    const mine = Array.from(
+      this.#form.querySelectorAll<HTMLInputElement>(
+        'input[name="oknod_acceptance"]',
+      ),
+    ).indexOf(h);
+    const all = e.formData.getAll("oknod_acceptance");
+    this.#sync();
+    if (mine < 0 || mine >= all.length) return;
+    all[mine] = this.#live;
+    e.formData.delete("oknod_acceptance");
+    for (const v of all) e.formData.append("oknod_acceptance", v);
+  };
 
   #render() {
     const o = bound;
+    const wasChecked = !!this.#box?.checked;
     this.textContent = "";
     if (!o) return;
     const c = o.config;
@@ -45,13 +84,14 @@ class OknodPolicy extends Base {
       .split(",")
       .map((s) => s.trim())
       .filter(Boolean);
+    const unique = [...new Set(ids)];
     const fail = (msg: string) => console.error(`[oknod] ${msg}`);
-    if (!ids.length)
+    if (!unique.length)
       return fail(
         'documents is empty on <oknod-policy-acceptance>: list document ids declared in config.documents, e.g. documents="terms,privacy".',
       );
     const docs = [];
-    for (const id of ids) {
+    for (const id of unique) {
       if (!Object.hasOwn(c.documents, id))
         return fail(
           `${id} is not declared in config.documents: add it to init({ documents }) or fix the documents attribute.`,
@@ -62,6 +102,10 @@ class OknodPolicy extends Base {
     if (marketing.length && implicit)
       return fail(
         `${marketing[0]?.id} is a marketing document and cannot use mode="implicit": use mode="checkbox" in its own <oknod-policy-acceptance optional>.`,
+      );
+    if (marketing.length && !this.hasAttribute("optional"))
+      return fail(
+        `${marketing[0]?.id} is a marketing document and must be refusable: add the optional attribute.`,
       );
     if (marketing.length && marketing.length < docs.length)
       return fail(
@@ -82,8 +126,8 @@ class OknodPolicy extends Base {
     const text = (key: "acceptDocs" | "implicitPrefix") =>
       esc(t(c, key, { docs: "\u0001" })).replace("\u0001", () => list);
 
-    const key = `${ids.join(",")}`;
-    if (key !== this.#key) this.#checked = false;
+    const key = unique.join(",");
+    const keep = key === this.#key && wasChecked;
     this.#key = key;
     this.#token = encodeAcceptanceToken({
       d: docs.map((d) => [d.id, d.version]),
@@ -95,10 +139,10 @@ class OknodPolicy extends Base {
     this.innerHTML = `<div class="ok-root ok-policy">${
       implicit
         ? `<p class="ok-policy-text">${text("implicitPrefix")}</p>`
-        : `<label class="ok-policy-label"><input type="checkbox" class="ok-policy-check"${optional ? "" : " required"}${this.#checked ? " checked" : ""}><span>${text("acceptDocs")}${optional ? ` ${esc(t(c, "optional"))}` : ""}</span></label>`
+        : `<label class="ok-policy-label"><input type="checkbox" class="ok-policy-check"${optional ? "" : " required"}${keep ? " checked" : ""}><span>${text("acceptDocs")}${optional ? ` ${esc(t(c, "optional"))}` : ""}</span></label>`
     }${hidden}</div>`;
     applyTheme(this.querySelector(".ok-root") as HTMLElement, resolveTheme());
-    if (!implicit) this.#sync();
+    this.#sync();
   }
 }
 

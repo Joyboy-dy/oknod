@@ -85,11 +85,6 @@ test("checkbox: unchecked, required, empty value, invalid form; checked gives th
 });
 
 test("links come from config through safeUrl; names are escaped", () => {
-  const f = form(
-    `<oknod-policy-acceptance documents="terms,evil,newsletter" optional></oknod-policy-acceptance>`,
-  );
-  // evil + newsletter + terms mixes marketing: refused; check links separately
-  expect(f.querySelector("input")).toBeNull();
   const g = form(
     `<oknod-policy-acceptance documents="terms,evil,privacy"></oknod-policy-acceptance>`,
   );
@@ -132,6 +127,7 @@ test("refuses to render with one [oknod] console.error", () => {
     `documents="newsletter" mode="implicit"`,
     `documents="terms,newsletter"`,
     `documents="nope"`,
+    `documents="newsletter"`,
     `documents="constructor"`,
     `documents=""`,
   ]) {
@@ -166,4 +162,39 @@ test("attribute changes re-render; state kept only when documents are unchanged"
 test("CSS: transparent root and compact layout", () => {
   expect(CSS).toContain(".ok-root.ok-policy{background:transparent}");
   expect(CSS).toContain("accent-color:var(--ok-primary)");
+});
+
+test("live token: reset and programmatic uncheck leave no proof", async () => {
+  const f = form(
+    `<oknod-policy-acceptance documents="terms"></oknod-policy-acceptance>`,
+  );
+  check(box(f));
+  expect(tokens(f).length).toBe(1);
+  f.reset();
+  await new Promise((r) => setTimeout(r, 5));
+  expect(box(f).checked).toBe(false);
+  expect(tokens(f)).toEqual([]);
+  expect(
+    (f.querySelector("input[type=hidden]") as HTMLInputElement).value,
+  ).toBe("");
+  check(box(f));
+  // happy-dom's FormData fires no "formdata" event: dispatch it like a browser does.
+  const submitted = () => {
+    const formData = new FormData(f);
+    f.dispatchEvent(Object.assign(new Event("formdata"), { formData }));
+    return formData.getAll("oknod_acceptance").filter(Boolean);
+  };
+  box(f).checked = false;
+  expect(submitted()).toEqual([]);
+  box(f).checked = true;
+  expect(submitted().length).toBe(1);
+});
+
+test("duplicate ids are deduped in text and token", () => {
+  const f = form(
+    `<oknod-policy-acceptance documents="terms, terms"></oknod-policy-acceptance>`,
+  );
+  expect(f.textContent).toBe("J'accepte les conditions d'utilisation.");
+  check(box(f));
+  expect(decode(tokens(f)[0] as string).d).toEqual([["terms", "3"]]);
 });

@@ -100,6 +100,31 @@ try {
   const news = decode(last[1] as string);
   assert.equal(news.m, "checkbox");
   assert.deepEqual(news.d, [["newsletter", "1"]]);
+  // programmatic uncheck and form.reset() must leave no proof
+  const live = () =>
+    page.evaluate(
+      () =>
+        new FormData(document.getElementById("f") as HTMLFormElement)
+          .getAll("oknod_acceptance")
+          .filter(Boolean).length,
+    );
+  await page.evaluate(() => {
+    (
+      document.querySelector(
+        "oknod-policy-acceptance input[type=checkbox]",
+      ) as HTMLInputElement
+    ).checked = false;
+  });
+  assert.equal(
+    await live(),
+    1,
+    "only newsletter left after programmatic uncheck",
+  );
+  await page.evaluate(() =>
+    (document.getElementById("f") as HTMLFormElement).reset(),
+  );
+  await page.waitForTimeout(50);
+  assert.equal(await live(), 0, "no token after reset");
   await page.close();
   console.log("policy e2e ok");
 } finally {
