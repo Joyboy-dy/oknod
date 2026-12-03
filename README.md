@@ -86,6 +86,31 @@ const { privateKeyPkcs8, publicKeySpki, keyId } = await generateKeyPair();
 console.log(privateKeyPkcs8); // -> OKNOD_SIGNING_KEY (keep secret)
 ```
 
+Declare the config once, in a module that both the browser and the server import:
+
+```ts
+// lib/oknod-config.ts
+import type { OknodConfig } from "@oknod/core";
+
+export const oknodConfig: OknodConfig = {
+  endpoint: "/api/oknod",
+  cookiePolicyVersion: "2026-12-01",
+  privacyPolicyUrl: "/privacy",
+  categories: { analytics: {}, marketing: {} },
+  documents: {
+    terms: { version: "3", url: "/terms", source: "./legal/terms.md" },
+    privacy: { version: "2", url: "/privacy", source: "./legal/privacy.md" },
+    newsletter: {
+      version: "1",
+      type: "marketing",
+      text: "I agree to receive the newsletter.",
+    },
+  },
+};
+```
+
+Both sides must declare the same documents and versions: a token whose version differs from the server config is refused (`OknodVersionMismatch`, HTTP 409), and a document missing on either side is an error.
+
 Create the server once and reuse it:
 
 ```ts
@@ -93,20 +118,10 @@ import { createOknodServer } from "@oknod/server";
 import { drizzleStorage } from "@oknod/drizzle";
 import { oknodProofs } from "@oknod/drizzle/pg";
 import { db } from "./db";
+import { oknodConfig } from "./oknod-config";
 
 export const oknod = await createOknodServer({
-  config: {
-    cookiePolicyVersion: "2026-12-01",
-    categories: { analytics: {}, marketing: {} },
-    documents: {
-      terms: { version: "3", source: "./legal/terms.md" },
-      newsletter: {
-        version: "1",
-        type: "marketing",
-        text: "I agree to receive the newsletter.",
-      },
-    },
-  },
+  config: oknodConfig,
   storage: drizzleStorage(db, oknodProofs),
   signingKey: process.env.OKNOD_SIGNING_KEY!,
   // Return the user id from YOUR session, never from the request body.

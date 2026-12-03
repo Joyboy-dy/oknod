@@ -44,7 +44,7 @@ Dans les deux cas, oknod produit une **preuve signée** que l'application range 
 ## 3. Contraintes
 
 - TypeScript, ESM, licence **MIT**.
-- Les widgets s'appuient sur le **UI SDK de Vercel Labs** (`@ui-sdk/core`, `@ui-sdk/web`, `@ui-sdk/react`, Apache-2.0, en **bêta 0.1.0-beta.x**). On fige la version exacte, car son API peut encore changer.
+- Les widgets sont des Web Components en éléments natifs. Le **UI SDK de Vercel Labs** (`@ui-sdk/web`, bêta) a été évalué puis écarté pour son poids (voir §10).
 - L'identification des cookies utilise l'**Open Cookie Database** (github.com/jkwakman/Open-Cookie-Database, **Apache-2.0**). On embarque une copie datée dans la CLI, avec le fichier NOTICE d'attribution.
 - Le côté serveur repose sur l'API Web standard (`Request` / `Response`) : il tourne sur Bun, Node 22+ et l'edge.
 - **React 19 seulement** (App Router et Pages Router de Next.js, TanStack Start). React 18 gère mal les propriétés et les événements des custom elements : on ne le prend pas en charge.
@@ -62,7 +62,7 @@ Dans les deux cas, oknod produit une **preuve signée** que l'application range 
 - On écrit un cœur petit et maîtrisé, avec la preuve signée comme concept central, commun aux cookies et aux documents.
 
 ### Les widgets : React seulement, ou Web Components avec un wrapper React
-- **Retenu : Web Components** (`@ui-sdk/web`) **plus un wrapper React fin**. Une seule implémentation marche partout : HTML, Next.js, TanStack Start, et plus tard Vue ou Svelte. React 19 gère bien les custom elements.
+- **Retenu : Web Components** (éléments natifs, sans bibliothèque de composants) **plus un wrapper React fin**. Une seule implémentation marche partout : HTML, Next.js, TanStack Start, et plus tard Vue ou Svelte. React 19 gère bien les custom elements.
 - Écarté : deux implémentations (React et vanilla), parce qu'il faudrait maintenir les deux.
 
 ### La détection : à l'exécution en production, ou en CLI locale et en CI
@@ -76,7 +76,7 @@ Un monorepo dans `open-source/oknod/`, avec des **workspaces Bun**.
 | Paquet | Rôle | Dépend de |
 |---|---|---|
 | `@oknod/core` | config, état du consentement, cookie de consentement, blocage et déblocage des scripts, événements, Google Consent Mode v2, envoi des preuves | rien |
-| `@oknod/widgets` | Web Components : bandeau, carte de coin, modale, panneau de préférences, bouton de réouverture, acceptation de document | core, `@ui-sdk/web`, `@ui-sdk/core` |
+| `@oknod/widgets` | Web Components : bandeau, carte de coin, modale, panneau de préférences, bouton de réouverture, acceptation de document | core |
 | `@oknod/react` | `<OknodProvider>`, `useConsent()`, `<ConsentGate>`, `<PolicyAcceptance>`, et wrappers des widgets | core, widgets |
 | `@oknod/server` | handler HTTP générique, signature et vérification, calcul des empreintes, interface de stockage | rien (Web Crypto) |
 | `@oknod/prisma` | adaptateur de stockage et modèle Prisma à copier | server |
@@ -91,7 +91,7 @@ Des exemples sont fournis dans `examples/` : `next`, `tanstack-start`, `elysia`,
 
 ### Budget de poids (gzip, à mesurer en CI)
 - `@oknod/core` : **5 ko** au maximum.
-- core + widgets + UI SDK : **20 ko** au maximum. Les widgets sont chargés en différé, après le premier rendu.
+- core + widgets : **20 ko** au maximum. Les widgets sont chargés en différé, après le premier rendu.
 
 ## 6. Configuration
 
@@ -253,10 +253,10 @@ Les adaptateurs Prisma, Drizzle et Convex l'implémentent. Le README montre un a
 | `<oknod-trigger>` | petit bouton flottant pour rouvrir | `<button>` + info-bulle CSS |
 | `<oknod-policy-acceptance>` | case ou texte implicite avec liens | `<input type="checkbox">` |
 
-- **Thème :** des variables `--oknod-*` qui reprennent les variables de l'application si elles existent (convention shadcn : `--background`, `--foreground`, `--primary`, `--muted`, `--border`, `--radius`), sinon des valeurs neutres. Le mode sombre suit `prefers-color-scheme` ou une classe `.dark` sur `html`. Les custom properties traversent le shadow DOM, donc le thème s'applique.
+- **Thème :** des variables `--oknod-*` qui reprennent les variables de l'application si elles existent (convention shadcn : `--background`, `--foreground`, `--primary`, `--muted`, `--border`, `--radius`), sinon des valeurs neutres. Le mode sombre suit `prefers-color-scheme` ou une classe `.dark` sur `html`. Les widgets sont dans le DOM léger (pas de shadow DOM) : ils lisent les variables de la page.
 - **Accessibilité :** navigation complète au clavier, labels ARIA, contraste AA, `prefers-reduced-motion` respecté. Le bandeau non modal ne vole pas le focus au chargement.
 - **Performance :** les widgets sont chargés en différé, et le bandeau est positionné en `fixed` pour éviter tout layout shift.
-- **Éléments natifs, pas de UI SDK (décision du plan 3) :** le runtime du UI SDK pèse environ 25 Ko gzip par module (mesuré avec `packages/widgets/scripts/measure-uisdk.ts` : dialog 60 980 o, switch 25 363 o, checkbox 28 982 o, collapsible 26 201 o), contre un budget de 20 Ko pour l'ensemble. Plusieurs modules échouaient en plus sous happy-dom. Les widgets utilisent donc `<dialog>`, `<details>` et des cases à cocher natives. Mesuré par `packages/widgets/test/size.test.ts` : cœur + widgets = 11 873 o gzip (plafond 20 480 o ; le plafond dur de 25 600 o n'est pas utilisé). `@oknod/core` seul : 3 586 o.
+- **Éléments natifs, pas de UI SDK (décision du plan 3) :** le runtime du UI SDK pèse au moins 25 Ko gzip par module (mesuré avec `packages/widgets/scripts/measure-uisdk.ts` : dialog 60 980 o, switch 25 363 o, checkbox 28 982 o, collapsible 26 201 o), contre un budget de 20 Ko pour l'ensemble. Plusieurs modules échouaient en plus sous happy-dom. Les widgets utilisent donc `<dialog>`, `<details>` et des cases à cocher natives. Mesuré par `packages/widgets/test/size.test.ts` : cœur + widgets = 11 873 o gzip (plafond 20 480 o ; le plafond dur de 25 600 o n'est pas utilisé). `@oknod/core` seul : 3 586 o.
 - **Design :** le style final est fait dans Claude Design. Le propriétaire choisit les variantes avant l'intégration. Des captures des variantes retenues vont dans le README.
 
 Le wrapper React (`@oknod/react`) expose `<CookieBanner />`, `<CookiePreferences />`, `<ConsentTrigger />`, `<PolicyAcceptance />` et `<ConsentGate />`, avec des props typées.
@@ -300,7 +300,6 @@ npx oknod docs hash            # calcule les empreintes des documents
 - L'outil de build des paquets (tsdown, tsup…) et l'organisation interne des fichiers.
 - Le format exact du JSON canonique signé, à condition qu'il soit stable et documenté.
 - Le jeton `oknod_acceptance` du §9 : son format, et la façon de le lier à la requête (par exemple un HMAC court avec expiration).
-- Le choix des comportements UI SDK précis pour chaque widget, après lecture de `ui-sdk.dev/docs` (les docs sont aussi fournies dans le paquet, `docs/llms.txt`).
 - La liste exacte des paquets connus pour la lecture du code.
 - La fréquence de mise à jour de la copie de l'Open Cookie Database (au minimum à chaque version mineure).
 

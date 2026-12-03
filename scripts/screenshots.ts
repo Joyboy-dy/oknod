@@ -41,7 +41,7 @@ const cfg = {
     "service:meta-pixel:duration": "3 months",
     "doc:terms": "Terms of service",
     "doc:privacy": "Privacy policy",
-    "doc:newsletter": "newsletter",
+    "doc:newsletter": "newsletter terms",
   },
   documents: {
     terms: { version: "3", url: "/terms" },

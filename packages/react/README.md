@@ -14,23 +14,23 @@ Peer dependencies: `react` and `react-dom` 19.
 
 ## Exports
 
-| Export                                         | Purpose                                                                      |
-| ---------------------------------------------- | ---------------------------------------------------------------------------- |
-| `<OknodProvider config widgets?>`              | Calls `init(config)` once in the browser and, by default, `mountWidgets`     |
-| `useOknod()`                                   | The `Oknod` instance, or `null` on the server and before the first effect    |
-| `useConsent()`                                 | `Record<string, boolean>` of the granted categories, updated on every change |
-| `<ConsentGate category fallback?>`             | Renders its children only once the category is granted                       |
-| `<CookieBanner variant? position?>`            | `<oknod-banner>`                                                             |
-| `<CookiePreferences />`                        | `<oknod-preferences>`                                                        |
-| `<ConsentTrigger position? />`                 | `<oknod-trigger>`                                                            |
-| `<PolicyAcceptance documents mode? optional?>` | `<oknod-policy-acceptance>`; `documents` is a `string[]`                     |
+| Export                                         | Purpose                                                                                      |
+| ---------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| `<OknodProvider config widgets?>`              | Calls `init(config)` once in the browser and, by default, `mountWidgets`                     |
+| `useOknod()`                                   | The `Oknod` instance, or `null` on the server and before the first effect                    |
+| `useConsent()`                                 | `Record<string, boolean>`, every declared category as true or false, updated on every change |
+| `<ConsentGate category fallback?>`             | Renders its children only once the category is granted                                       |
+| `<CookieBanner variant? position?>`            | `<oknod-banner>`                                                                             |
+| `<CookiePreferences />`                        | `<oknod-preferences>`                                                                        |
+| `<ConsentTrigger position? />`                 | `<oknod-trigger>`                                                                            |
+| `<PolicyAcceptance documents mode? optional?>` | `<oknod-policy-acceptance>`; `documents` is a `string[]`                                     |
 
 `widgets` on the provider is `false` (mount nothing) or `{ variant?, position?, trigger? }`, the same options as `mountWidgets`. Without it, the provider mounts the banner, the preferences and the trigger at idle, and the `variant` defaults to `config.widget`.
 
 ## Next.js (App Router)
 
 ```tsx
-// app/oknod-config.ts
+// lib/oknod-config.ts, imported by the provider AND by createOknodServer
 import type { OknodConfig } from "@oknod/core";
 
 export const oknodConfig: OknodConfig = {
@@ -43,15 +43,22 @@ export const oknodConfig: OknodConfig = {
   documents: {
     terms: { version: "3", url: "/terms" },
     privacy: { version: "2", url: "/privacy" },
+    newsletter: {
+      version: "1",
+      type: "marketing",
+      text: "I agree to receive the newsletter.",
+    },
   },
   widget: { variant: "banner", position: "bottom" },
 };
 ```
 
+Both sides must declare the same documents and versions: the server (`createOknodServer({ config: oknodConfig, … })`, see the root README) refuses a token whose version differs (`OknodVersionMismatch`, HTTP 409), and `<PolicyAcceptance>` logs a `[oknod]` error for a document the config does not declare.
+
 ```tsx
 // app/layout.tsx (a server component)
 import { OknodProvider } from "@oknod/react";
-import { oknodConfig } from "./oknod-config";
+import { oknodConfig } from "@/lib/oknod-config";
 
 export default function RootLayout({
   children,
@@ -125,7 +132,7 @@ export function SignupForm() {
 ```ts
 // app/signup/actions.ts
 "use server";
-import { oknod } from "@/lib/oknod"; // createOknodServer(…), see the root README
+import { oknod } from "@/lib/oknod"; // createOknodServer({ config: oknodConfig, … }), see the root README
 
 export async function signup(formData: FormData) {
   const user = await createUser({
@@ -141,7 +148,7 @@ export async function signup(formData: FormData) {
 }
 ```
 
-Declare a `newsletter` document with `type: "marketing"` in the server config, and give it its own `<PolicyAcceptance optional>`: a marketing document must be a checkbox the user can leave empty, and cannot share a token with another document. A server action has no `Request`: pass `request` to `recordAcceptance` from a route handler if you want the user agent and truncated IP on the proof.
+The `newsletter` document is `type: "marketing"` in the shared config, so give it its own `<PolicyAcceptance optional>`: a marketing document must be a checkbox the user can leave empty, and cannot share a token with another document. A server action has no `Request`: pass `request` to `recordAcceptance` from a route handler if you want the user agent and truncated IP on the proof.
 
 ## TanStack Start
 
@@ -154,7 +161,7 @@ import {
   Outlet,
   Scripts,
 } from "@tanstack/react-router";
-import { oknodConfig } from "~/oknod-config";
+import { oknodConfig } from "~/lib/oknod-config";
 
 export const Route = createRootRoute({
   component: () => (
@@ -178,7 +185,7 @@ export const Route = createRootRoute({
 import { PolicyAcceptance } from "@oknod/react";
 import { createFileRoute } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
-import { oknod } from "~/oknod";
+import { oknod } from "~/lib/oknod"; // createOknodServer({ config: oknodConfig, … })
 
 const signup = createServerFn({ method: "POST" })
   .inputValidator((data: FormData) => data)
@@ -199,6 +206,7 @@ export const Route = createFileRoute("/signup")({
     >
       <input name="email" type="email" required />
       <PolicyAcceptance documents={["terms", "privacy"]} />
+      <PolicyAcceptance documents={["newsletter"]} optional />
       <button type="submit">Sign up</button>
     </form>
   ),
@@ -212,6 +220,6 @@ The server function API of TanStack Start changes between releases: check yours.
 - **Hydration.** The widgets are custom elements that fill themselves. To keep React from hydrating them, `CookieBanner`, `CookiePreferences`, `ConsentTrigger` and `PolicyAcceptance` render nothing on the server and on the first client render, and put their tag in the DOM right after hydration. Do not expect the tag in the server HTML.
 - **Once per page.** `init` runs once per page. The provider reads `config` and `widgets` on its first render only: changing them later has no effect until the page reloads. Passing an inline object is fine.
 - **StrictMode and Fast Refresh.** The provider starts once even when effects run twice, and a remount reuses the instance already on the page instead of calling `init` again (no duplicate proof, no re-init warning).
-- **On the server**, `useConsent()` returns only `necessary: true`, so `ConsentGate` renders its `fallback` there and during hydration, then the real state after.
+- **On the server**, `useConsent()` returns every declared category as `false` except `necessary`, so `ConsentGate` renders its `fallback` there and during hydration, then the real state after.
 - **Your own placement.** Set `widgets={false}` and place `<CookieBanner />`, `<CookiePreferences />` and `<ConsentTrigger />` yourself. The provider still defines the elements.
 - **Theme and texts** are those of the widgets: see [`@oknod/widgets`](../widgets#theme).
