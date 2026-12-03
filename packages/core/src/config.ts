@@ -1,0 +1,110 @@
+export type DocumentType = "legal" | "marketing";
+export type GcmSignal =
+  | "ad_storage"
+  | "ad_user_data"
+  | "ad_personalization"
+  | "analytics_storage"
+  | "functionality_storage"
+  | "personalization_storage";
+export interface OknodDocument {
+  version: string;
+  type?: DocumentType;
+  url?: string;
+  source?: string;
+  text?: string;
+}
+export interface OknodService {
+  id: string;
+  category: string;
+  cookies?: string[];
+  googleConsentMode?: GcmSignal[];
+}
+export interface OknodWidget {
+  variant: "banner" | "corner" | "modal";
+  position?: string;
+}
+export interface OknodConfig {
+  endpoint?: string;
+  locale?: "fr" | "en";
+  privacyPolicyUrl?: string;
+  cookiePolicyVersion: string;
+  consentMaxAgeDays?: number;
+  widget?: OknodWidget;
+  categories: Record<string, { required?: boolean }>;
+  services?: OknodService[];
+  documents?: Record<string, OknodDocument>;
+  texts?: Record<string, string>;
+  reloadOnWithdraw?: boolean;
+}
+export interface NormalizedConfig {
+  endpoint?: string;
+  locale: "fr" | "en";
+  privacyPolicyUrl?: string;
+  cookiePolicyVersion: string;
+  consentMaxAgeDays: number;
+  widget?: OknodWidget;
+  categories: Record<string, { required?: boolean }> & {
+    necessary: { required: true };
+  };
+  services: OknodService[];
+  documents: Record<string, OknodDocument & { type: DocumentType }>;
+  texts: Record<string, string>;
+  reloadOnWithdraw: boolean;
+}
+
+export class OknodConfigError extends Error {
+  override name = "OknodConfigError";
+}
+
+const fail = (m: string): never => {
+  throw new OknodConfigError(m);
+};
+
+export function normalizeConfig(input: OknodConfig): NormalizedConfig {
+  const v = input.cookiePolicyVersion;
+  if (typeof v !== "string" || !v)
+    fail("cookiePolicyVersion must be a non-empty string");
+  const age = input.consentMaxAgeDays ?? 390;
+  if (!Number.isInteger(age) || age < 1 || age > 395)
+    fail("consentMaxAgeDays must be an integer between 1 and 395");
+  if (
+    input.locale !== undefined &&
+    input.locale !== "fr" &&
+    input.locale !== "en"
+  )
+    fail('locale must be "fr" or "en"');
+  if (
+    input.widget &&
+    !["banner", "corner", "modal"].includes(input.widget.variant)
+  )
+    fail("widget.variant must be banner, corner or modal");
+  const categories = {
+    ...input.categories,
+    necessary: { ...input.categories?.necessary, required: true as const },
+  };
+  for (const s of input.services ?? [])
+    if (!(s.category in categories))
+      fail(
+        `services.${s.id}.category "${s.category}" is not a declared category`,
+      );
+  const documents: NormalizedConfig["documents"] = {};
+  for (const [k, d] of Object.entries(input.documents ?? {})) {
+    if (typeof d?.version !== "string" || !d.version)
+      fail(`documents.${k}.version must be a non-empty string`);
+    const type = d.type ?? "legal";
+    if (type !== "legal" && type !== "marketing")
+      fail(`documents.${k}.type must be "legal" or "marketing"`);
+    documents[k] = { ...d, type };
+  }
+  return {
+    ...input,
+    locale: input.locale ?? "fr",
+    cookiePolicyVersion: v,
+    consentMaxAgeDays: age,
+    categories,
+    services: input.services ?? [],
+    documents,
+    texts: input.texts ?? {},
+    reloadOnWithdraw: input.reloadOnWithdraw ?? false,
+  };
+}

@@ -1,0 +1,50 @@
+import { expect, test } from "bun:test";
+import { normalizeConfig, OknodConfigError } from "../src/index.ts";
+
+const base = { cookiePolicyVersion: "1", categories: { analytics: {} } };
+
+test("defaults and necessary category", () => {
+  const c = normalizeConfig(base);
+  expect(c.categories.necessary).toEqual({ required: true });
+  expect(c.categories.analytics).toEqual({});
+  expect(c.consentMaxAgeDays).toBe(390);
+  expect(c.locale).toBe("fr");
+  expect(c.services).toEqual([]);
+  expect(c.reloadOnWithdraw).toBe(false);
+});
+
+test("necessary is forced required", () => {
+  const c = normalizeConfig({ ...base, categories: { necessary: {} } });
+  expect(c.categories.necessary?.required).toBe(true);
+});
+
+test("document type defaults to legal", () => {
+  const c = normalizeConfig({ ...base, documents: { cgu: { version: "1" } } });
+  expect(c.documents.cgu?.type).toBe("legal");
+});
+
+test("invalid configs throw OknodConfigError", () => {
+  const bad = (o: object) =>
+    expect(() => normalizeConfig({ ...base, ...o } as never)).toThrow(
+      OknodConfigError,
+    );
+  bad({ consentMaxAgeDays: 396 });
+  bad({ consentMaxAgeDays: 0 });
+  bad({ consentMaxAgeDays: 1.5 });
+  bad({ cookiePolicyVersion: "" });
+  bad({ services: [{ id: "ga", category: "ads" }] });
+  bad({ documents: { cgu: {} } });
+  bad({ documents: { cgu: { version: "1", type: "x" } } });
+  bad({ locale: "de" });
+  bad({ widget: { variant: "x" } });
+});
+
+test("schema.json requires cookiePolicyVersion and categories", async () => {
+  const s = JSON.parse(
+    await Bun.file(new URL("../schema.json", import.meta.url)).text(),
+  );
+  expect(s.required).toEqual(
+    expect.arrayContaining(["cookiePolicyVersion", "categories"]),
+  );
+  expect(s.properties.consentMaxAgeDays.maximum).toBe(395);
+});

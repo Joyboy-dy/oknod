@@ -1,0 +1,81 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://oknod.dev/schema.json",
+  "title": "oknod configuration",
+  "type": "object",
+  "required": ["cookiePolicyVersion", "categories"],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": { "type": "string" },
+    "endpoint": { "type": "string" },
+    "locale": { "enum": ["fr", "en"] },
+    "privacyPolicyUrl": { "type": "string" },
+    "cookiePolicyVersion": { "type": "string", "minLength": 1 },
+    "consentMaxAgeDays": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 395,
+      "default": 390
+    },
+    "widget": {
+      "type": "object",
+      "required": ["variant"],
+      "additionalProperties": false,
+      "properties": {
+        "variant": { "enum": ["banner", "corner", "modal"] },
+        "position": { "type": "string" }
+      }
+    },
+    "categories": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": { "required": { "type": "boolean" } }
+      }
+    },
+    "services": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "category"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "type": "string" },
+          "category": { "type": "string" },
+          "cookies": { "type": "array", "items": { "type": "string" } },
+          "googleConsentMode": {
+            "type": "array",
+            "items": {
+              "enum": [
+                "ad_storage",
+                "ad_user_data",
+                "ad_personalization",
+                "analytics_storage",
+                "functionality_storage",
+                "personalization_storage"
+              ]
+            }
+          }
+        }
+      }
+    },
+    "documents": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "required": ["version"],
+        "additionalProperties": false,
+        "properties": {
+          "version": { "type": "string", "minLength": 1 },
+          "type": { "enum": ["legal", "marketing"], "default": "legal" },
+          "url": { "type": "string" },
+          "source": { "type": "string" },
+          "text": { "type": "string" }
+        }
+      }
+    },
+    "texts": { "type": "object", "additionalProperties": { "type": "string" } },
+    "reloadOnWithdraw": { "type": "boolean", "default": false }
+  }
+}
