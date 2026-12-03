@@ -1,0 +1,57 @@
+{
+  "name": "@oknod/react",
+  "version": "0.0.0",
+  "description": "React 19 bindings for oknod cookie consent: provider, hooks and components, safe under SSR and StrictMode.",
+  "keywords": [
+    "cookie-consent",
+    "consent-management",
+    "gdpr",
+    "rgpd",
+    "eprivacy",
+    "cnil",
+    "privacy",
+    "consent",
+    "react",
+    "nextjs",
+    "ssr"
+  ],
+  "license": "MIT",
+  "author": "Joyboy-dy",
+  "homepage": "https://github.com/Joyboy-dy/oknod/tree/main/packages/react#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Joyboy-dy/oknod.git",
+    "directory": "packages/react"
+  },
+  "bugs": {
+    "url": "https://github.com/Joyboy-dy/oknod/issues"
+  },
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsdown src/index.tsx --format esm --dts --no-fixed-extension --banner.js '\"use client\";' && bun scripts/check-banner.ts",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@oknod/core": "workspace:*",
+    "@oknod/widgets": "workspace:*"
+  },
+  "peerDependencies": {
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  }
+}
