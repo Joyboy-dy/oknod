@@ -1,0 +1,48 @@
+{
+  "name": "@oknod/widgets",
+  "version": "0.0.0",
+  "description": "Cookie consent widgets as Web Components: banner in three formats, preferences dialog, reopen button and document-acceptance field.",
+  "keywords": [
+    "cookie-consent",
+    "consent-management",
+    "gdpr",
+    "rgpd",
+    "eprivacy",
+    "cnil",
+    "privacy",
+    "consent",
+    "cookie-banner",
+    "web-components",
+    "widgets"
+  ],
+  "license": "MIT",
+  "author": "Joyboy-dy",
+  "homepage": "https://github.com/Joyboy-dy/oknod/tree/main/packages/widgets#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Joyboy-dy/oknod.git",
+    "directory": "packages/widgets"
+  },
+  "bugs": {
+    "url": "https://github.com/Joyboy-dy/oknod/issues"
+  },
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsdown src/index.ts --format esm --dts --no-fixed-extension",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@oknod/core": "workspace:*",
+    "@ui-sdk/web": "0.1.0-beta.24",
+    "@ui-sdk/core": "0.1.0-beta.24"
+  }
+}

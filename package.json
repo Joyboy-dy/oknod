@@ -12,7 +12,7 @@
     "packages/*"
   ],
   "scripts": {
-    "test": "bun run --filter @oknod/core build && bun run --filter @oknod/server build && bun test packages/core && bun test packages/server packages/drizzle packages/prisma",
+    "test": "bun run --filter @oknod/core build && bun run --filter @oknod/server build && bun test packages/core packages/widgets && bun test packages/server packages/drizzle packages/prisma",
     "check": "bun run --filter @oknod/core build && bun run --filter @oknod/server build && biome check . && bun run --filter '*' typecheck",
     "build": "bun run --filter '*' build"
   },
