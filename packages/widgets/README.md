@@ -50,7 +50,7 @@ mountWidgets(oknod);
 - `<oknod-preferences>`;
 - `<oknod-trigger>`, which only shows after a choice (pass `trigger: false` to skip it).
 
-An element already in the page is never duplicated. Options: `variant` (`"banner" | "corner" | "modal"`), `position`, `trigger`. They default to `config.widget`, then to `banner` at the `bottom`.
+`mountWidgets` adds only the elements that are not already in the page. A second `<oknod-banner>`, `<oknod-preferences>` or `<oknod-trigger>` renders nothing and logs one `[oknod]` warning: render each once. Options: `variant` (`"banner" | "corner" | "modal"`), `position`, `trigger`. They default to `config.widget`, then to `banner` at the `bottom`.
 
 In a real app, keep this config in one module and import it in both `init` and `createOknodServer({ config })`: both sides must declare the same documents and versions (a version mismatch is refused with `OknodVersionMismatch`, HTTP 409).
 
@@ -182,7 +182,8 @@ init({
 
 Keys:
 
-- UI strings: `title`, `body`, `bodyShort`, `policyLink`, `learnMore`, `customize`, `customizeLong`, `rejectAll`, `acceptAll`, `continueWithout`, `modalTitle`, `modalBody`, `chooseByCategory`, `keptFor`, `prefsTitle`, `close`, `alwaysOn`, `save`, `showServices`, `hideServices`, `service`, `services`, `manage`, `acceptDocs`, `and`, `readDocs`, `implicitPrefix`, `optional`, `required`.
+- `body`, `modalBody*` and `keptFor` show the retention as `{months}` ("13 mois", "1 month"), computed from `consentMaxAgeDays`; `modalBody` also takes `{count}`.
+- UI strings: `title`, `body`, `bodyShort`, `policyLink`, `learnMore`, `customize`, `customizeLong`, `rejectAll`, `acceptAll`, `continueWithout`, `modalTitle`, `modalBody`, `modalBodyOne`, `modalBodyNone`, `chooseByCategory`, `keptFor`, `prefsTitle`, `close`, `alwaysOn`, `save`, `showServices`, `hideServices`, `service`, `services`, `manage`, `acceptDocs`, `and`, `implicitPrefix`, `optional`.
 - Built-in categories: `catNecessary`, `catNecessaryDesc`, `catAnalytics`, `catAnalyticsDesc`, `catMarketing`, `catMarketingDesc`, `catPreferences`, `catPreferencesDesc`.
 - Free keys: `doc:<id>`, `cat:<id>`, `cat:<id>:desc`, `service:<id>:duration`. A category with no `cat:<id>` is shown by its id, with no description.
 
@@ -206,8 +207,8 @@ Budget: core plus all widgets at most 20 480 B gzip (hard ceiling 25 600 B, not 
 
 | Bundle                                        | gzip     |
 | --------------------------------------------- | -------- |
-| `@oknod/core` alone                           | 3 586 B  |
-| core + widgets (`size.test.ts`)               | 11 873 B |
+| `@oknod/core` alone                           | 3 842 B  |
+| core + widgets (`size.test.ts`)               | 12 740 B |
 | core + UI SDK dialog + checkbox + collapsible | 71 341 B |
 
 ### Accessibility
