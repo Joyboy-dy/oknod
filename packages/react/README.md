@@ -134,17 +134,21 @@ export function SignupForm() {
 ```ts
 // app/signup/actions.ts
 "use server";
-import { oknod } from "@/lib/oknod"; // createOknodServer({ config: oknodConfig, … }), see the root README
+import { getOknod } from "@/lib/oknod"; // lazy createOknodServer({ config: oknodConfig, … }), see the root README
 
 export async function signup(formData: FormData) {
-  const user = await createUser({
-    email: String(formData.get("email")),
-    password: String(formData.get("password")),
-  });
   // One token per <PolicyAcceptance>; an unchecked optional box sends an empty value.
   const tokens = formData
     .getAll("oknod_acceptance")
     .filter(Boolean) as string[];
+  // The fields render after hydration: a form sent before that has no token.
+  if (tokens.length === 0)
+    throw new Error("Accept the terms of service to create an account.");
+  const user = await createUser({
+    email: String(formData.get("email")),
+    password: String(formData.get("password")),
+  });
+  const oknod = await getOknod();
   for (const token of tokens)
     await oknod.recordAcceptance({ subjectId: user.id, token });
 }
@@ -187,13 +191,16 @@ export const Route = createRootRoute({
 import { PolicyAcceptance } from "@oknod/react";
 import { createFileRoute } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
-import { oknod } from "~/lib/oknod"; // createOknodServer({ config: oknodConfig, … })
+import { getOknod } from "~/lib/oknod"; // lazy createOknodServer({ config: oknodConfig, … })
 
 const signup = createServerFn({ method: "POST" })
   .inputValidator((data: FormData) => data)
   .handler(async ({ data }) => {
-    const user = await createUser({ email: String(data.get("email")) });
     const tokens = data.getAll("oknod_acceptance").filter(Boolean) as string[];
+    if (tokens.length === 0)
+      throw new Error("Accept the terms of service to create an account.");
+    const user = await createUser({ email: String(data.get("email")) });
+    const oknod = await getOknod();
     for (const token of tokens)
       await oknod.recordAcceptance({ subjectId: user.id, token });
   });

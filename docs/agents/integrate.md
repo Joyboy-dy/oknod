@@ -10,13 +10,15 @@ Read every `package.json` (all workspaces), the lockfile and the files named bel
 
 | Question | How to decide |
 | --- | --- |
+| Backend | Server code exists (API routes, server actions, a server framework, a database): yes. Only HTML, CSS and browser scripts (a static site): No backend, see below. |
 | Package manager | `bun.lock` or `bun.lockb`: bun. `pnpm-lock.yaml`: pnpm. `yarn.lock`: yarn. `package-lock.json`: npm. |
 | Framework | `next` and an `app/` or `src/app/` folder: Next.js App Router. `next` and only `pages/` or `src/pages/`: Next.js Pages Router. `@tanstack/react-start`: TanStack Start. `elysia`: Elysia. Anything else: Other. |
 | React | `react` 19: use `@oknod/react`. React 18 or no React: use `@oknod/widgets` directly. |
 | ORM | `drizzle-orm`: Drizzle. Its dialect is `dialect` in `drizzle.config.*` (`postgresql`, `mysql`, `sqlite`, `turso` = sqlite) or the schema imports (`drizzle-orm/pg-core`, `mysql-core`, `sqlite-core`). `prisma` and a `schema.prisma`: Prisma. Else: Other. |
-| Session | The call the app's protected pages and API routes already make to get the signed-in user: `auth()` (Auth.js v5, `@clerk/nextjs`), `auth.api.getSession` (`better-auth`), `supabase.auth.getUser` (`@supabase/ssr`), or a helper in `lib/`, `src/lib/`, `server/`. |
+| Session | The call the app's protected pages and API routes already make to get the signed-in user: `auth()` (Auth.js v5, `@clerk/nextjs`), `auth.api.getSession` (`better-auth`), `supabase.auth.getUser` (`@supabase/ssr`), or a helper in the lib folder or `server/`. |
+| Lib folder | Where the project keeps shared modules: `src/lib/` when the code lives in `src/`, else `lib/`. This guide writes it `lib/`. |
 | Trackers | Dependencies listed in the table of step 3, plus a search of the source (not `node_modules`) for `gtag(`, `googletagmanager`, `fbq(`, `connect.facebook.net`, `hotjar` and `posthog`. |
-| Language | `<html lang>` in the root layout or `index.html`: `locale` is `"fr"` or `"en"`. |
+| Language | `<html lang>` in the root layout or `index.html`. |
 | Legal pages | The URLs of the privacy policy and the terms (routes or files named privacy, confidentialite, terms, cgu, legal), and the files holding their text, if any. |
 | Signup | The signup form, the server code that creates the user, and whether the form already has a newsletter opt-in. |
 
@@ -36,25 +38,19 @@ Then pick the files from these tables:
 | Prisma | `@oknod/prisma` | copy the `OknodProof` model, then migrate |
 | Other | ask the user | a custom `OknodStorage`, see [@oknod/server](https://github.com/Joyboy-dy/oknod/blob/main/packages/server/README.md) |
 
+**No backend.** Tell the user that the banner and the script blocking work, but the choice stays in the visitor's cookie and no proof is recorded. Then: install only `@oknod/core @oknod/widgets` if the site has a bundler (Vite…), else nothing; in step 3 leave out `endpoint` and `documents` (without a bundler, the config goes inline in step 6 and there is no `oknod.json`); skip steps 4, 5 and 7; in step 6 use the Other path with a bundler, or the import map without one; in step 8 only the browser checks apply.
+
 Stop and ask the user when:
 
 - a consent tool is already there (`react-cookie-consent`, `vanilla-cookieconsent`, `tarteaucitron`, Cookiebot, OneTrust, Axeptio, Didomi): ask whether to replace it;
 - there is no privacy policy page: the banner must link to one;
 - no tracker was found: ask whether they still want the banner (if not, pass `widgets={false}` to the provider, or call `defineWidgets(oknod)` instead of `mountWidgets`, and skip the gating);
+- signup only goes through an OAuth provider (no signup form): ask where the terms should be accepted, for example a page shown after the first sign-in;
 - the framework only has Node `req`/`res` (Express, Fastify) and no Fetch `Request` adapter, or the ORM is Other.
 
 ## 2. Install
 
-Always `@oknod/core @oknod/server @oknod/widgets`, plus `@oknod/react` for React 19, plus `@oknod/drizzle` or `@oknod/prisma`. Example for React 19 and Drizzle:
-
-| Package manager | Command |
-| --- | --- |
-| bun | `bun add @oknod/core @oknod/server @oknod/widgets @oknod/react @oknod/drizzle` |
-| pnpm | `pnpm add @oknod/core @oknod/server @oknod/widgets @oknod/react @oknod/drizzle` |
-| npm | `npm install @oknod/core @oknod/server @oknod/widgets @oknod/react @oknod/drizzle` |
-| yarn | `yarn add @oknod/core @oknod/server @oknod/widgets @oknod/react @oknod/drizzle` |
-
-In a monorepo, run it in the app's folder (or `pnpm add --filter <app> …`). Done when `node_modules/@oknod/core/integrate.md` exists.
+Add `@oknod/core @oknod/server @oknod/widgets`, plus `@oknod/react` for React 19, plus `@oknod/drizzle` or `@oknod/prisma`, with the project's manager (`bun add`, `pnpm add`, `yarn add`, `npm install`), for example `pnpm add @oknod/core @oknod/server @oknod/widgets @oknod/react @oknod/drizzle`. In a monorepo, run it in the app's folder (or `pnpm add --filter <app> …`). Done when `node_modules/@oknod/core/integrate.md` exists.
 
 ## 3. Configure
 
@@ -88,7 +84,8 @@ Create `oknod.json` at the project root. It is the only config: the browser and 
 
 Fill it from step 1:
 
-- `locale` and `privacyPolicyUrl`: the values found. `cookiePolicyVersion`: today's date. Change it whenever categories or services change: every visitor is asked again.
+- `locale`: `"fr"` or `"en"` (both built in). For another language, pick the closer one and translate every string through `texts` (keys in the [widgets README](https://github.com/Joyboy-dy/oknod/blob/main/packages/widgets/README.md#texts)).
+- `privacyPolicyUrl`: the page found. `cookiePolicyVersion`: today's date. Change it whenever categories or services change: every visitor is asked again.
 - `services`: one entry per tracker found, from the table below. `categories`: only the categories those services use. `necessary` is always declared for you.
 - `documents`: only if the project has a signup form. `url` is the page linked from the checkbox. Add `"source": "./legal/terms.md"` when the repository holds the text: the server hashes it into each proof (the path resolves against the server's working directory). `source` and `text` are read on the server only; on an edge runtime use `text`. Change a document's `version` whenever its text changes.
 - `newsletter` (`"type": "marketing"`): only if the signup form has a newsletter opt-in. Otherwise remove it and its `texts` key.
@@ -99,13 +96,15 @@ Fill it from step 1:
 | --- | --- | --- |
 | `@vercel/analytics` | `{ "id": "vercel-analytics", "category": "analytics" }` (sets no cookie) | `<ConsentGate>` around `<Analytics />` |
 | `posthog-js` | `{ "id": "posthog", "category": "analytics", "cookies": ["ph_*"] }` | `posthog.init` inside `oknod.on("analytics")` |
-| `@sentry/*` | `{ "id": "sentry", "category": "necessary" }` (error monitoring, sets no cookie) | none; with `replayIntegration`, ask the user |
+| `@sentry/*` | `{ "id": "sentry", "category": "necessary" }`, only without Session Replay (`replayIntegration`) and without `sendDefaultPii: true`; otherwise ask the user | none |
 | `react-ga4`, `gtag(`, `googletagmanager.com/gtag/js`, `GoogleAnalytics` from `@next/third-parties` | `{ "id": "google-analytics", "category": "analytics", "cookies": ["_ga", "_ga_*"], "googleConsentMode": ["analytics_storage"] }` | script tags, `<ConsentGate>` or `oknod.on`; plus the Consent Mode default |
 | Meta Pixel: `fbq(`, `connect.facebook.net`, `react-facebook-pixel` | `{ "id": "meta-pixel", "category": "marketing", "cookies": ["_fbp", "_fbc"] }` | script tag, or `ReactPixel.init` inside `oknod.on("marketing")` |
 | Hotjar: `static.hotjar.com`, `@hotjar/browser` | `{ "id": "hotjar", "category": "analytics", "cookies": ["_hj*"] }` | script tag, or `Hotjar.init` inside `oknod.on("analytics")` |
 | anything else that sets cookies or tracks visitors | ask the user for its category and cookie names | by how it loads |
 
-Then create the one module that both sides import:
+Categories are conservative defaults, not legal advice: list your classification to the user, and ask when a row says so or you are unsure.
+
+Then create the one module that both sides import, in the lib folder:
 
 ```ts
 // lib/oknod-config.ts: imported by the browser AND the server, never duplicated
@@ -131,7 +130,7 @@ Then:
 
 - `git check-ignore .env.local` must print the file name. If it prints nothing, add the file to `.gitignore` before anything else.
 - If the project has an `.env.example`, add an empty `OKNOD_SIGNING_KEY=` line to it.
-- Tell the user to set `OKNOD_SIGNING_KEY` in production (hosting secrets) with a key generated the same way, and to keep it: rotating needs `previousPublicKeys` ([README](https://github.com/Joyboy-dy/oknod/blob/main/README.md#server)).
+- Tell the user to set `OKNOD_SIGNING_KEY` on the production server (hosting secrets) with a key generated the same way, and to keep it: rotating needs `previousPublicKeys` ([README](https://github.com/Joyboy-dy/oknod/blob/main/README.md#server)). Builds do not need it: the server reads it on first use.
 
 ## 5. Server
 
@@ -143,24 +142,27 @@ export { oknodProofs } from "@oknod/drizzle/pg"; // or "@oknod/drizzle/mysql", "
 
 Then run the project's own migration scripts if `package.json` has them, else `npx drizzle-kit generate` and `npx drizzle-kit migrate`, or `npx prisma migrate dev --name oknod` and `npx prisma generate`. Done when the database has an `oknod_proofs` table.
 
-**Server instance.** Create `lib/oknod.ts` next to `lib/oknod-config.ts`. It is server-only: never import it from client code.
+**Server instance.** Create `lib/oknod.ts` next to `lib/oknod-config.ts`. It is server-only: never import it from client code. The server is created on first use, not when the module loads, so builds run without the key.
 
 ```ts
 // lib/oknod.ts
 import { drizzleStorage } from "@oknod/drizzle";
 import { oknodProofs } from "@oknod/drizzle/pg"; // same dialect as above
-import { createOknodServer } from "@oknod/server";
+import { createOknodServer, type OknodServer } from "@oknod/server";
 import { db } from "@/db"; // the project's Drizzle instance
 import { oknodConfig } from "@/lib/oknod-config";
 
-export const oknod = await createOknodServer({
-  config: oknodConfig,
-  storage: drizzleStorage(db, oknodProofs),
-  signingKey: process.env.OKNOD_SIGNING_KEY!,
-  // The signed-in user's id from the project's session, or null; never from the request body.
-  // Replace getSession with the project's call (table below).
-  getSubject: async (req) => (await getSession(req))?.user.id ?? null,
-});
+let server: Promise<OknodServer> | undefined;
+
+export const getOknod = () =>
+  (server ??= createOknodServer({
+    config: oknodConfig,
+    storage: drizzleStorage(db, oknodProofs),
+    signingKey: process.env.OKNOD_SIGNING_KEY!,
+    // The signed-in user's id from the project's session, or null; never from the request body.
+    // Replace getSession with the project's call (table below).
+    getSubject: async (req) => (await getSession(req))?.user.id ?? null,
+  }));
 ```
 
 With Prisma, replace the two Drizzle imports and the `storage` line:
@@ -183,39 +185,43 @@ Write `getSubject` with the session call found in step 1. It receives the incomi
 | Supabase (`@supabase/ssr`) | `async () => (await (await createClient()).auth.getUser()).data.user?.id ?? null` |
 | Custom | the helper the protected routes use, called with `req` or its cookies |
 
-Use the imports and aliases the project already uses (`@/`, `~/` or relative paths). `await` at the top level is fine in Next.js, TanStack Start and Bun. Keep the Node.js runtime: do not add `export const runtime = "edge"` unless every document uses `text`.
+Use the imports and aliases the project already uses (`@/`, `~/` or relative paths). Keep the Node.js runtime: do not add `export const runtime = "edge"` unless every document uses `text`.
 
 **Route.** Create the file chosen in step 1:
 
 ```ts
 // Next.js (App or Pages Router): app/api/oknod/[...path]/route.ts
-import { oknod } from "@/lib/oknod";
+import { getOknod } from "@/lib/oknod";
 
-export const GET = (req: Request) => oknod.handler(req);
-export const POST = (req: Request) => oknod.handler(req);
+export const GET = async (req: Request) => (await getOknod()).handler(req);
+export const POST = async (req: Request) => (await getOknod()).handler(req);
 ```
 
 ```ts
 // TanStack Start: src/routes/api/oknod/$.ts
 import { createFileRoute } from "@tanstack/react-router";
-import { oknod } from "~/lib/oknod";
+import { getOknod } from "~/lib/oknod";
 
 export const Route = createFileRoute("/api/oknod/$")({
   server: {
     handlers: {
-      GET: ({ request }) => oknod.handler(request),
-      POST: ({ request }) => oknod.handler(request),
+      GET: async ({ request }) => (await getOknod()).handler(request),
+      POST: async ({ request }) => (await getOknod()).handler(request),
     },
   },
 });
 ```
 
+TanStack Start's server route API has changed between releases: check the installed version's docs. The only requirement is to pass the incoming `Request` to `handler` and return its `Response`.
+
 ```ts
 // Elysia: on the existing app
-app.all("/api/oknod/*", ({ request }) => oknod.handler(request));
+app.all("/api/oknod/*", async ({ request }) => (await getOknod()).handler(request));
 ```
 
-Other frameworks: any catch-all route that passes the Fetch `Request` and returns the `Response` works (Hono: `app.all("/api/oknod/*", (c) => oknod.handler(c.req.raw))`). The route must be `/api/oknod/*`, the same path as `endpoint`; otherwise set both `endpoint` and the `basePath` option.
+Other frameworks: any catch-all route that passes the Fetch `Request` and returns the `Response` works (Hono: `app.all("/api/oknod/*", async (c) => (await getOknod()).handler(c.req.raw))`). The route must be `/api/oknod/*`, the same path as `endpoint`; otherwise set both `endpoint` and the `basePath` option.
+
+The browser must reach `/api/oknod` on the page's own origin. If the front end is served from another origin than this route (a Vite dev server in front of Elysia, for example), proxy `/api/oknod` through the front-end server: Vite `server: { proxy: { "/api/oknod": "http://localhost:3000" } }`, Next.js `rewrites`, or the production reverse proxy. Never answer with credentialed CORS instead.
 
 If a middleware (`middleware.ts`, or `proxy.ts` in Next.js 16) requires sign-in on `/api/*`, let `/api/oknod/` through: anonymous visitors post their cookie choice there, and the handler checks the session itself where needed. Done when `GET /api/oknod/keys` answers (step 8).
 
@@ -256,6 +262,33 @@ mountWidgets(oknod);
 
 With React 18, run these two calls once from a `useEffect(…, [])` in a client component of the root layout, behind a module-level flag so StrictMode does not call `init` twice.
 
+**No backend, no bundler.** Put this in the `<head>` of every page, before any tracker script, with the config from step 3 inline (no `endpoint`, no `documents`). Pin the same version in both URLs (`@oknod/core@x.y.z`, `@oknod/widgets@x.y.z`). The console then shows one expected `[oknod]` info: no endpoint, no proofs.
+
+```html
+<script type="importmap">
+  {
+    "imports": {
+      "@oknod/core": "https://cdn.jsdelivr.net/npm/@oknod/core/dist/index.js",
+      "@oknod/widgets": "https://cdn.jsdelivr.net/npm/@oknod/widgets/dist/index.js"
+    }
+  }
+</script>
+<script type="module">
+  import { init } from "@oknod/core";
+  import { mountWidgets } from "@oknod/widgets";
+
+  mountWidgets(
+    init({
+      locale: "en",
+      privacyPolicyUrl: "/privacy.html",
+      cookiePolicyVersion: "2026-12-01",
+      categories: { analytics: {} },
+      services: [{ id: "google-analytics", category: "analytics", cookies: ["_ga", "_ga_*"] }],
+    }),
+  );
+</script>
+```
+
 `init` runs once per page: after editing `oknod.json`, reload the page (and restart the server). A footer "Cookie settings" link is optional, since the reopen button already exists: `onClick={() => oknod?.openPreferences()}` with `const oknod = useOknod()` from `@oknod/react`, or `oknod.openPreferences()`.
 
 **Gate every tracker** from step 3, by the way it loads:
@@ -295,7 +328,7 @@ With React 18, run these two calls once from a `useEffect(…, [])` in a client 
   }
   ```
 
-**Google Consent Mode.** If gtag is present (step 3), put the default in `<head>`, before any gtag script. `init` then sends the `update` call itself, from the services' `googleConsentMode`:
+**Google Consent Mode.** If gtag is present (step 3), put the default in `<head>`, before any gtag script: the root layout's `<head>`, or `<Head>` in `pages/_document.tsx` with the Pages Router. `init` then sends the `update` call itself, from the services' `googleConsentMode`:
 
 ```tsx
 import { gcmDefaultSnippet } from "@oknod/core";
@@ -331,13 +364,18 @@ Without `@oknod/react`, write the elements (React 18 with TypeScript: declare th
 
 Each field adds a hidden `oknod_acceptance` input holding a token, empty while its box is unchecked. The form must be read as `FormData` (a `<form action>`, a server action, or `new FormData(form)`). If the submit handler sends JSON built from state (react-hook-form, controlled inputs), add `new FormData(event.currentTarget).getAll("oknod_acceptance")` to the payload and read that array on the server.
 
-In the server code that creates the user, **after** the user exists, record every non-empty token:
+In the server code that creates the user, refuse a form without a token **before** creating the user, then record every token **after** the user exists:
 
 ```ts
-import { oknod } from "@/lib/oknod";
+import { getOknod } from "@/lib/oknod";
 
-// after `user` is created:
 const tokens = formData.getAll("oknod_acceptance").filter(Boolean) as string[];
+if (tokens.length === 0) {
+  // The fields render after hydration: a form sent before that, or without JavaScript, has no token.
+  throw new Error("Accept the terms of service to create an account."); // or the project's form error
+}
+const user = await createUser(/* the project's existing code */);
+const oknod = await getOknod();
 for (const token of tokens) {
   const proofs = await oknod.recordAcceptance({ subjectId: String(user.id), token, request });
   if (proofs.some((p) => p.documentId === "newsletter")) {
@@ -347,14 +385,14 @@ for (const token of tokens) {
 ```
 
 - Pass `request` when the handler has one; a server action has none, so leave it out.
-- Do not swallow errors from `recordAcceptance`. `OknodVersionMismatch` (HTTP 409 on the route) means the browser and server configs differ: both must import `lib/oknod-config.ts`.
+- Do not swallow errors from `recordAcceptance`. `OknodVersionMismatch` (HTTP 409 on the route) means the token's document version differs from the server's: usually a tab opened before a version change, so show "The terms have changed: reload the page and accept them again."; otherwise the browser and server configs differ, and both must import `lib/oknod-config.ts`.
 - The newsletter is never in the terms field, never implicit, never pre-checked, and the user is subscribed only when its proof exists.
 
 Details: [Recording acceptance at signup](https://github.com/Joyboy-dy/oknod/blob/main/README.md#recording-acceptance-at-signup), [React signup](https://github.com/Joyboy-dy/oknod/blob/main/packages/react/README.md#signup-with-document-acceptance).
 
 ## 8. Verify
 
-The integration is done when every check passes. Run them against the dev server (replace port `3000` and the version with yours).
+The integration is done when every check passes. Run them against the dev server (replace port `3000` and the version with yours). Without a backend, only the browser checks apply.
 
 - [ ] The project's build passes: `bun run build`, `pnpm build`, `npm run build` or `yarn build`. Its typecheck, lint and tests still pass.
 - [ ] `curl -s http://localhost:3000/api/oknod/keys` prints `{"keys":{"<16 hex chars>":"MCowBQYDK2VwAyEA…"}}`.
@@ -368,16 +406,24 @@ The integration is done when every check passes. Run them against the dev server
 - [ ] Before any click, `document.cookie` holds none of the services' cookies (`_ga`, `_fbp`, `_hj…`, `ph_…`), and the network panel shows no request to their domains.
 - [ ] After "Reject all": `document.cookie` contains `oknod=` and still no tracker cookie, `POST /api/oknod/consent` answered 201, and the newest row is `cookies | reject_all | banner | anonymous`. After reopening and accepting a category, its tracker loads.
 - [ ] Signup with the terms box checked and the newsletter box empty adds `terms` and `privacy` rows (`accept | checkbox | user`) and no `newsletter` row. Checking the newsletter box adds one.
-- [ ] Neither the browser console nor the server log shows an `[oknod]` message. Each one says what is wrong and what to do: do it.
+- [ ] Undeclared trackers: in development only, call `startDevWatch(oknod.config)` right after `init` (React: in an effect with `useOknod()`), browse the main pages, then remove the call. Each `[oknod] undeclared cookie` or `[oknod] third-party script … is not gated` warning is a service to declare (step 3) or a script to gate (step 6).
+
+  ```ts
+  import { startDevWatch } from "@oknod/core/dev";
+
+  startDevWatch(oknod.config); // returns a stop function
+  ```
+
+- [ ] Neither the browser console nor the server log shows another `[oknod]` message. Each one says what is wrong and what to do: do it.
 
 | Symptom | Cause and fix |
 | --- | --- |
 | 404 `not_found` on `/api/oknod/…` | The route is not mounted at `/api/oknod/*`, or `basePath` and `endpoint` differ. |
 | 401 `unauthenticated` when signed in | `getSubject` returned `null`: fix the session call. |
-| 409 `version_mismatch` | The browser and server configs differ: import `lib/oknod-config.ts` on both sides, restart the server, reload the page. |
+| 409 `version_mismatch` | A tab opened before a version change: reload the page and accept again. Otherwise the browser and server configs differ: import `lib/oknod-config.ts` on both sides, restart the server, reload the page. |
 | 415 `unsupported_media_type` | A POST without `content-type: application/json`. This is the CSRF guard: send JSON, do not relax it. |
 | 500 `internal` | The server log has an `[oknod]` line with the cause, usually a missing `oknod_proofs` table (run the migration) or a throwing `getSubject`. |
-| Startup error about `OKNOD_SIGNING_KEY` | The variable is missing in the env file the server loads: redo step 4. |
+| `[oknod] the signing key is missing…` on the first oknod request | `OKNOD_SIGNING_KEY` is not set where the running server reads its environment: redo step 4, then restart the server. |
 | No banner | The provider or `mountWidgets` is missing, or a consent cookie already exists: use a new private window. |
 
 ## 9. Never

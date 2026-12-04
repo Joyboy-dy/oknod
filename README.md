@@ -117,22 +117,26 @@ export const oknodConfig: OknodConfig = {
 
 Both sides must declare the same documents and versions: a token whose version differs from the server config is refused (`OknodVersionMismatch`, HTTP 409), and a document missing on either side is an error.
 
-Create the server once and reuse it:
+Create the server once, on first use, and reuse it. Creating it lazily keeps `next build` and Docker build stages working without `OKNOD_SIGNING_KEY`:
 
 ```ts
-import { createOknodServer } from "@oknod/server";
+// lib/oknod.ts (server only)
 import { drizzleStorage } from "@oknod/drizzle";
 import { oknodProofs } from "@oknod/drizzle/pg";
+import { createOknodServer, type OknodServer } from "@oknod/server";
 import { db } from "./db";
 import { oknodConfig } from "./oknod-config";
 
-export const oknod = await createOknodServer({
-  config: oknodConfig,
-  storage: drizzleStorage(db, oknodProofs),
-  signingKey: process.env.OKNOD_SIGNING_KEY!,
-  // Return the user id from YOUR session, never from the request body.
-  getSubject: async (req) => (await getSession(req))?.userId ?? null,
-});
+let server: Promise<OknodServer> | undefined;
+
+export const getOknod = () =>
+  (server ??= createOknodServer({
+    config: oknodConfig,
+    storage: drizzleStorage(db, oknodProofs),
+    signingKey: process.env.OKNOD_SIGNING_KEY!,
+    // Return the user id from YOUR session, never from the request body.
+    getSubject: async (req) => (await getSession(req))?.userId ?? null,
+  }));
 ```
 
 Other options: `basePath` (default `/api/oknod`), `previousPublicKeys` (after rotating a key), `rateLimit(req)` (return `false` to answer 429; POST routes only), `hashIp`.
@@ -151,20 +155,22 @@ Do not add a CORS policy that allows credentials (`Access-Control-Allow-Credenti
 
 ```ts
 // app/api/oknod/[...path]/route.ts
-import { oknod } from "@/lib/oknod";
+import { getOknod } from "@/lib/oknod";
 
-export const GET = (req: Request) => oknod.handler(req);
-export const POST = (req: Request) => oknod.handler(req);
+export const GET = async (req: Request) => (await getOknod()).handler(req);
+export const POST = async (req: Request) => (await getOknod()).handler(req);
 ```
 
 ### Elysia
 
 ```ts
 import { Elysia } from "elysia";
-import { oknod } from "./oknod";
+import { getOknod } from "./lib/oknod";
 
 new Elysia()
-  .all("/api/oknod/*", ({ request }) => oknod.handler(request))
+  .all("/api/oknod/*", async ({ request }) =>
+    (await getOknod()).handler(request),
+  )
   .listen(3000);
 ```
 
@@ -173,19 +179,19 @@ new Elysia()
 ```ts
 // src/routes/api/oknod/$.ts
 import { createFileRoute } from "@tanstack/react-router";
-import { oknod } from "~/oknod";
+import { getOknod } from "~/lib/oknod";
 
 export const Route = createFileRoute("/api/oknod/$")({
   server: {
     handlers: {
-      GET: ({ request }) => oknod.handler(request),
-      POST: ({ request }) => oknod.handler(request),
+      GET: async ({ request }) => (await getOknod()).handler(request),
+      POST: async ({ request }) => (await getOknod()).handler(request),
     },
   },
 });
 ```
 
-Check the route API of your TanStack Start version: it has changed between releases. The only requirement is to pass the incoming `Request` to `oknod.handler`.
+Check the route API of your TanStack Start version: it has changed between releases. The only requirement is to pass the incoming `Request` to `handler` and return its `Response`.
 
 ## Recording acceptance at signup
 
@@ -193,6 +199,8 @@ Check the route API of your TanStack Start version: it has changed between relea
 import { encodeAcceptanceToken } from "@oknod/server";
 
 // in your signup handler, after the user exists
+const oknod = await getOknod();
+
 // 1. terms: one required checkbox (the token lists exactly one document)
 const token = encodeAcceptanceToken({
   d: [["terms", "3"]], // [documentId, version] pairs
@@ -213,10 +221,14 @@ const last = await oknod.latest(user.id, "newsletter"); // Proof | null
 const subscribed = last?.action === "accept" && last.documentVersion === "1"; // the current version
 ```
 
-With the widgets you do not build tokens by hand: each `<oknod-policy-acceptance>` (or `<PolicyAcceptance>` in React) submits a token in the `oknod_acceptance` field, and your handler records each one:
+With the widgets you do not build tokens by hand: each `<oknod-policy-acceptance>` (or `<PolicyAcceptance>` in React) submits a token in the `oknod_acceptance` field, and your handler records each one. The fields render in the browser after hydration, so a form sent before that (or without JavaScript) has no token: refuse it before creating the user.
 
 ```ts
 const tokens = formData.getAll("oknod_acceptance").filter(Boolean) as string[];
+if (tokens.length === 0)
+  throw new Error("Accept the terms of service to create an account.");
+const user = await createUser(/* … */);
+const oknod = await getOknod();
 for (const token of tokens)
   await oknod.recordAcceptance({ subjectId: user.id, token, request });
 ```
@@ -245,7 +257,7 @@ The signature covers the canonical JSON (keys sorted, RFC 8785 style) of every f
 
 ### Verifying a proof
 
-Inside your app: `await oknod.verify(proof)`. Elsewhere, fetch the public keys from `GET /api/oknod/keys` (`{ keys: { [keyId]: spkiBase64 } }`), pick the key matching `proof.keyId`, and check the Ed25519 signature over the canonical JSON of the proof without `signature`. `verifyProof(proof, keys)` and `canonicalJson` are exported from `@oknod/server`.
+Inside your app: `await (await getOknod()).verify(proof)`. Elsewhere, fetch the public keys from `GET /api/oknod/keys` (`{ keys: { [keyId]: spkiBase64 } }`), pick the key matching `proof.keyId`, and check the Ed25519 signature over the canonical JSON of the proof without `signature`. `verifyProof(proof, keys)` and `canonicalJson` are exported from `@oknod/server`.
 
 ## Operational notes
 

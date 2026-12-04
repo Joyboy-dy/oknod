@@ -9,13 +9,13 @@ Before writing any code, read the full guide and follow it step by step: `node_m
 
 ## Steps
 
-1. Detect: package manager, framework, React version, ORM and dialect, session call, trackers, language, legal pages, signup form.
+1. Detect: backend or not, package manager, framework, React version, ORM and dialect, session call, lib folder, trackers, language, legal pages, signup form.
 2. Install: `@oknod/core @oknod/server @oknod/widgets`, plus `@oknod/react` (React 19) and `@oknod/drizzle` or `@oknod/prisma`.
 3. Configure: `oknod.json` at the root, and `lib/oknod-config.ts`, the one module both the browser and the server import.
 4. Keys: generate `OKNOD_SIGNING_KEY` once into the git-ignored env file.
-5. Server: storage table and migration, `lib/oknod.ts` with `createOknodServer` and `getSubject` on the app's session, the `/api/oknod/*` route.
-6. Client: `OknodProvider` in the root layout (or `init` + `mountWidgets`), gate every tracker, Consent Mode default if gtag is present.
-7. Forms: `PolicyAcceptance` in the signup form, newsletter in its own optional field, `recordAcceptance` for each token after the user is created.
+5. Server: storage table and migration, `lib/oknod.ts` with a lazy `getOknod()` (`createOknodServer` with `getSubject` on the app's session), the `/api/oknod/*` route.
+6. Client: `OknodProvider` in the root layout (or `init` + `mountWidgets`, or an import map without a bundler), gate every tracker, Consent Mode default if gtag is present.
+7. Forms: `PolicyAcceptance` in the signup form, newsletter in its own optional field; refuse a form without a token before creating the user, then `recordAcceptance` for each token.
 8. Verify: run the checklist of the guide.
 9. Never: the list below.
 
