@@ -380,8 +380,12 @@ export async function createOknodServer(
         return await r[1](req, user);
       } catch (e) {
         if (e instanceof Response) return e;
+        // First lines only, path without query: the rest may carry personal data.
+        const line = (x: unknown) =>
+          String(x instanceof Error ? x.message : x).split("\n")[0];
+        const cause = e instanceof Error && e.cause ? e.cause : undefined;
         console.error(
-          `[oknod] ${req.method} ${req.url} failed with ${e}: check that the oknod_proofs table exists (run the migration) and that getSubject and the storage do not throw.`,
+          `[oknod] ${req.method} ${new URL(req.url).pathname} failed with ${line(e)}${cause ? ` (cause: ${line(cause)})` : ""}: check that the oknod_proofs table exists (run the migration) and that getSubject and the storage do not throw.`,
         );
         return err(500, "internal");
       }

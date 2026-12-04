@@ -183,6 +183,34 @@ test("500 when storage throws, no leak", async () => {
   log.mockRestore();
 });
 
+test("500 log: path only, first line of the message, cause message", async () => {
+  server = await make({
+    storage: {
+      insert: async () => {
+        throw new Error("insert failed\nparams: a@b.c", {
+          cause: new Error("relation missing\nmore"),
+        });
+      },
+      list: async () => [],
+    },
+  });
+  const log = spyOn(console, "error").mockImplementation(() => {});
+  await server.handler(
+    new Request(`${B}/consent?email=a@b.c`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(consent),
+    }),
+  );
+  const line = String(log.mock.calls[0]?.[0]);
+  log.mockRestore();
+  expect(line).toStartWith(
+    "[oknod] POST /api/oknod/consent failed with insert failed (cause: relation missing): ",
+  );
+  expect(line).not.toContain("a@b.c");
+  expect(line).not.toContain("more");
+});
+
 test("a missing or invalid signing key fails with an [oknod] error", async () => {
   for (const signingKey of [undefined as unknown as string, "", "not-a-key"])
     await expect(make({ signingKey })).rejects.toThrow(
