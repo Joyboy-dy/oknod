@@ -1,5 +1,5 @@
 import type { Oknod } from "@oknod/core";
-import { esc, live } from "./dom.ts";
+import { claim, esc, live, release } from "./dom.ts";
 import { ICONS } from "./icons.ts";
 import { t } from "./texts.ts";
 import { applyTheme, resolveTheme } from "./theme.ts";
@@ -19,11 +19,18 @@ class OknodTrigger extends Base {
       if ((e.target as Element).closest?.("button.ok-trigger"))
         this.#o?.openPreferences();
     });
+    // WCAG 1.4.13: Escape dismisses the tooltip without moving focus; it returns on the next focus or hover.
+    this.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") this.#tip(true);
+    });
+    for (const n of ["focusout", "mouseout"]) {
+      this.addEventListener(n, () => this.#tip(false));
+    }
   }
 
   connectedCallback() {
     const o = live(bound);
-    if (!o || this.#off) return;
+    if (!o || this.#off || !claim(this)) return;
     this.#o = o;
     this.#off = o.on("change", () => this.#render());
     this.#render();
@@ -32,6 +39,12 @@ class OknodTrigger extends Base {
   disconnectedCallback() {
     this.#off?.();
     this.#off = undefined;
+    release(this);
+  }
+
+  #tip(hidden: boolean) {
+    const t = this.querySelector<HTMLElement>("[role=tooltip]");
+    if (t) t.hidden = hidden;
   }
 
   // Rendered once: a later change keeps the same button so the preferences dialog can hand focus back to it.

@@ -42,7 +42,7 @@ try {
         ? "text/html"
         : "application/json",
       body: r.request().url().endsWith("/")
-        ? `<!doctype html><title>t</title><body><form id="f"><input name="email" value="a@b.c"><oknod-policy-acceptance documents="terms,privacy"></oknod-policy-acceptance><oknod-policy-acceptance documents="newsletter" optional></oknod-policy-acceptance></form>`
+        ? `<!doctype html><title>t</title><body><form id="f"><input name="email" value="a@b.c"><input type="hidden" name="oknod_acceptance" value="foreign" disabled><oknod-policy-acceptance documents="terms,privacy"></oknod-policy-acceptance><oknod-policy-acceptance documents="newsletter" optional></oknod-policy-acceptance></form>`
         : "{}",
     }),
   );

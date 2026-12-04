@@ -296,3 +296,27 @@ test("service id and cookies are escaped; removing the element closes the dialog
   expect(d.hasAttribute("open")).toBe(false);
   expect(document.activeElement).toBe(opener);
 });
+
+test("two <oknod-preferences> open a single modal", () => {
+  const o = mount();
+  document.body.appendChild(document.createElement("oknod-preferences"));
+  o.openPreferences();
+  expect(
+    document.querySelectorAll("oknod-preferences dialog[open]").length,
+  ).toBe(1);
+  expect(warn.mock.calls.map((c: unknown[]) => String(c[0]))).toContain(
+    "[oknod] oknod-preferences is already on the page: render it once (mountWidgets already inserts banner, preferences and trigger).",
+  );
+});
+
+test("after a save the focus goes to the trigger when the opener is gone", () => {
+  const o = init(cfg);
+  mountWidgets(o, { variant: "modal" });
+  document
+    .querySelector<HTMLButtonElement>("oknod-banner [data-act=custom]")
+    ?.click();
+  btn("Enregistrer mes choix").click();
+  expect(document.activeElement).toBe(
+    document.querySelector("oknod-trigger button"),
+  );
+});

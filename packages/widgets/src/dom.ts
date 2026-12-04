@@ -4,6 +4,38 @@ import type { Oknod } from "@oknod/core";
 export const live = (bound?: Oknod): Oknod | undefined =>
   (globalThis as { __oknod?: Oknod }).__oknod ?? bound;
 
+const active = new Map<string, Element>();
+const warned = new Set<string>();
+/** True when `el` is the page's only live instance of its tag; a second one renders nothing and warns once. */
+export function claim(el: Element): boolean {
+  const tag = el.localName;
+  const a = active.get(tag);
+  if (a && a !== el && a.isConnected) {
+    if (!warned.has(tag)) {
+      warned.add(tag);
+      console.warn(
+        `[oknod] ${tag} is already on the page: render it once (mountWidgets already inserts banner, preferences and trigger).`,
+      );
+    }
+    return false;
+  }
+  active.set(tag, el);
+  return true;
+}
+export function release(el: Element): void {
+  if (active.get(el.localName) !== el) return;
+  active.delete(el.localName);
+  warned.delete(el.localName);
+}
+
+/** Gives focus back to the opener, or to the trigger button when the opener is gone. */
+export function refocus(a?: HTMLElement | null): void {
+  (a?.isConnected
+    ? a
+    : document.querySelector<HTMLElement>("oknod-trigger button")
+  )?.focus();
+}
+
 export const esc = (s: string) =>
   s.replace(
     /[&<>"']/g,

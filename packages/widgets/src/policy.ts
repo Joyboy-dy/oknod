@@ -59,10 +59,10 @@ class OknodPolicy extends Base {
   // Programmatic `checked = ...` fires no event: fix this element's entry when the form data is built.
   #onFormData = (e: FormDataEvent) => {
     const h = this.#hidden;
-    if (!h || !this.#form) return;
+    if (!h || h.disabled || !this.#form) return;
     const mine = Array.from(
       this.#form.querySelectorAll<HTMLInputElement>(
-        'input[name="oknod_acceptance"]',
+        'input[name="oknod_acceptance"]:not(:disabled)',
       ),
     ).indexOf(h);
     const all = e.formData.getAll("oknod_acceptance");

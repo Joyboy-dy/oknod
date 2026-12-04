@@ -1,7 +1,7 @@
 import "./dom";
 import { expect, test } from "bun:test";
 import { normalizeConfig, type OknodConfig } from "@oknod/core";
-import { categoryText, TEXTS, t } from "../src/texts.ts";
+import { categoryText, retention, TEXTS, t } from "../src/texts.ts";
 
 const cfg = (extra: Partial<OknodConfig> = {}) =>
   normalizeConfig({ cookiePolicyVersion: "1", categories: {}, ...extra });
@@ -9,6 +9,8 @@ const cfg = (extra: Partial<OknodConfig> = {}) =>
 test("fr and en define the same keys, all non-empty", () => {
   const fr = Object.keys(TEXTS.fr).sort();
   expect(fr.length).toBe(37);
+  expect(fr).not.toContain("readDocs");
+  expect(fr).not.toContain("required");
   expect(Object.keys(TEXTS.en).sort()).toEqual(fr);
   for (const l of ["fr", "en"] as const)
     for (const [k, v] of Object.entries(TEXTS[l]))
@@ -60,7 +62,7 @@ test("t ignores inherited names in vars", () => {
 test("fr table is pinned to the brief", () => {
   expect(TEXTS.fr).toEqual({
     title: "Vos choix sur les cookies",
-    body: "Nous utilisons des cookies pour mesurer l'audience et améliorer le site. Vous pouvez tout accepter, tout refuser ou choisir par catégorie. Votre choix est gardé 13 mois.",
+    body: "Nous utilisons des cookies pour mesurer l'audience et améliorer le site. Vous pouvez tout accepter, tout refuser ou choisir par catégorie. Votre choix est gardé {months}.",
     bodyShort:
       "Nous utilisons des cookies pour mesurer l'audience. Rien n'est déposé tant que vous n'avez pas choisi.",
     policyLink: "Politique de confidentialité",
@@ -73,8 +75,11 @@ test("fr table is pinned to the brief", () => {
     modalTitle: "Avant de continuer",
     modalBody:
       "Ce site utilise des cookies pour {count} usages. Aucun n'est activé sans votre accord, et vous pouvez changer d'avis à tout moment depuis le pied de page.",
+    modalBodyOne:
+      "Ce site utilise des cookies pour 1 usage. Aucun n'est activé sans votre accord, et vous pouvez changer d'avis à tout moment depuis le pied de page.",
+    modalBodyNone: "Ce site n'utilise que des cookies nécessaires.",
     chooseByCategory: "Choisir par catégorie",
-    keptFor: "Choix gardé 13 mois.",
+    keptFor: "Choix gardé {months}.",
     prefsTitle: "Préférences de cookies",
     close: "Fermer sans enregistrer",
     alwaysOn: "Toujours actifs",
@@ -97,9 +102,17 @@ test("fr table is pinned to the brief", () => {
     catPreferencesDesc: "Retiennent vos réglages, comme la langue.",
     acceptDocs: "J'accepte les {docs}.",
     and: "et",
-    readDocs: "J'ai lu la {docs}.",
     implicitPrefix: "En continuant, vous acceptez nos {docs}.",
     optional: "(facultatif)",
-    required: "obligatoire",
   });
+});
+
+test("retention months follow consentMaxAgeDays, singular and plural", () => {
+  expect(retention(cfg())).toBe("13 mois");
+  expect(retention(cfg({ consentMaxAgeDays: 30 }))).toBe("1 mois");
+  expect(retention(cfg({ consentMaxAgeDays: 5 }))).toBe("1 mois");
+  expect(retention(cfg({ locale: "en" }))).toBe("13 months");
+  expect(retention(cfg({ locale: "en", consentMaxAgeDays: 30 }))).toBe(
+    "1 month",
+  );
 });

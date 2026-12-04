@@ -100,6 +100,10 @@ function create(input: OknodConfig): Oknod {
       return onCategory(store, name, cb);
     },
     openPreferences: () => {
+      if (!open.size)
+        console.warn(
+          "[oknod] openPreferences() found no preferences dialog: add <CookiePreferences/> (React) or <oknod-preferences>, or call mountWidgets().",
+        );
       for (const cb of [...open]) cb();
     },
     async identify() {

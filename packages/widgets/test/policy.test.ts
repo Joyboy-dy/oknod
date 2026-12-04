@@ -174,7 +174,9 @@ test("attribute changes re-render; state kept only when documents are unchanged"
 });
 
 test("CSS: transparent root and compact layout", () => {
-  expect(CSS).toContain(".ok-root.ok-policy{background:transparent}");
+  expect(CSS).toContain(
+    ".ok-root.ok-policy{background:transparent;color:inherit;font-size:inherit;line-height:inherit}",
+  );
   expect(CSS).toContain("accent-color:var(--ok-primary)");
 });
 
@@ -211,4 +213,16 @@ test("duplicate ids are deduped in text and token", () => {
   expect(f.textContent).toBe("J'accepte les conditions d'utilisation.");
   check(box(f));
   expect(decode(tokens(f)[0] as string).d).toEqual([["terms", "3"]]);
+});
+
+test("a disabled foreign oknod_acceptance input cannot shift the tokens", () => {
+  const f = form(
+    '<input type="hidden" name="oknod_acceptance" value="foreign" disabled>' +
+      '<oknod-policy-acceptance documents="terms"></oknod-policy-acceptance>' +
+      '<oknod-policy-acceptance documents="privacy"></oknod-policy-acceptance>',
+  );
+  check(box(f, 1));
+  const t = tokens(f);
+  expect(t.length).toBe(1);
+  expect(decode(t[0] as string).d).toEqual([["privacy", "2"]]);
 });

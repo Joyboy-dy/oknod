@@ -89,7 +89,14 @@ try {
     false,
     "tooltip hidden otherwise",
   );
-  await page.locator("body").focus();
+  assert.equal(
+    await page.evaluate(() =>
+      document.activeElement?.matches("button.ok-trigger"),
+    ),
+    true,
+    "focus moves to the trigger once the banner is gone",
+  );
+  await page.mouse.click(5, 5); // new keyboard starting point, focus off the trigger
   await page.keyboard.press("Tab");
   assert.equal(
     await page.evaluate(() =>
@@ -102,6 +109,19 @@ try {
     await page.locator("oknod-trigger [role=tooltip]").isVisible(),
     true,
     "tooltip on keyboard focus",
+  );
+  await page.keyboard.press("Escape");
+  assert.equal(
+    await page.locator("oknod-trigger [role=tooltip]").isVisible(),
+    false,
+    "Escape dismisses the tooltip",
+  );
+  assert.equal(
+    await page.evaluate(() =>
+      document.activeElement?.matches("button.ok-trigger"),
+    ),
+    true,
+    "the button keeps focus after Escape",
   );
 
   await trigger.click();

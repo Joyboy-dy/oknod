@@ -270,3 +270,60 @@ test("a bare <oknod-banner> falls back to config.widget variant", () => {
   document.body.appendChild(document.createElement("oknod-banner"));
   expect(banner().querySelector("dialog")).not.toBeNull();
 });
+
+test("retention text follows consentMaxAgeDays (banner A and modal C)", () => {
+  mount({ ...cfg, consentMaxAgeDays: 30 });
+  expect(banner().textContent).toContain("gardé 1 mois.");
+  expect(banner().textContent).not.toContain("13 mois");
+  resetOknod();
+  document.body.innerHTML = "";
+  mount(cfg, "modal");
+  expect(banner().textContent).toContain("Choix gardé 13 mois.");
+  resetOknod();
+  document.body.innerHTML = "";
+  mount({ ...cfg, locale: "en", consentMaxAgeDays: 30 }, "modal");
+  expect(banner().textContent).toContain("Choice kept for 1 month.");
+});
+
+test("modal: singular and zero categories", () => {
+  mount({ ...cfg, categories: { analytics: {} } }, "modal");
+  expect(banner().textContent).toContain("pour 1 usage.");
+  resetOknod();
+  document.body.innerHTML = "";
+  mount({ ...cfg, categories: {} }, "modal");
+  expect(banner().textContent).toContain(
+    "n'utilise que des cookies nécessaires",
+  );
+  expect(banner().textContent).not.toContain("0 usages");
+  expect(banner().querySelector(".ok-cats")).toBeNull();
+});
+
+test("a second banner or trigger renders nothing and warns once", () => {
+  const o = mount();
+  const second = document.createElement("oknod-banner");
+  document.body.appendChild(second);
+  expect(second.children.length).toBe(0);
+  document.body.appendChild(document.createElement("oknod-banner"));
+  const msgs = warn.mock.calls.map((c: unknown[]) => String(c[0]));
+  expect(
+    msgs.filter((m: string) => m.includes("oknod-banner is already")),
+  ).toEqual([
+    "[oknod] oknod-banner is already on the page: render it once (mountWidgets already inserts banner, preferences and trigger).",
+  ]);
+  o.rejectAll("banner");
+  document.body.appendChild(document.createElement("oknod-trigger"));
+  document.body.appendChild(document.createElement("oknod-trigger"));
+  const trs = Array.from(document.querySelectorAll("oknod-trigger"));
+  expect(trs.map((x) => x.children.length)).toEqual([1, 0]);
+});
+
+test("modal closed by a choice sends focus to the trigger when the opener is gone", async () => {
+  const o = init(cfg);
+  mountWidgets(o, { variant: "modal" });
+  banner().querySelector<HTMLButtonElement>("[data-act=accept]")?.click();
+  expect(o.status()).toBe("decided");
+  await Promise.resolve();
+  expect(document.activeElement).toBe(
+    document.querySelector("oknod-trigger button"),
+  );
+});

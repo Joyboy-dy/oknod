@@ -130,3 +130,18 @@ test("CSS: fixed trigger under the dialogs, tooltip on hover and focus-visible o
   expect(z).toBeGreaterThan(0);
   expect(z).toBeLessThan(2147483000);
 });
+
+test("Escape hides the tooltip while the button keeps focus; leaving shows it again", () => {
+  const o = mount();
+  o.rejectAll("banner");
+  const tip = trig().querySelector("[role=tooltip]") as HTMLElement;
+  button().focus();
+  button().dispatchEvent(
+    new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
+  );
+  expect(tip.hidden).toBe(true);
+  expect(document.activeElement).toBe(button());
+  button().dispatchEvent(new Event("focusout", { bubbles: true }));
+  expect(tip.hidden).toBe(false);
+  expect(CSS).toContain(".ok-trigger:focus-visible+.ok-tip:not([hidden])");
+});

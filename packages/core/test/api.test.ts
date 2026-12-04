@@ -234,3 +234,18 @@ test("init is idempotent: same instance and store, one warning, one proof sent",
 test("oknod.config is the normalized config", () => {
   expect(init(base).config.categories.necessary?.required).toBe(true);
 });
+
+test("openPreferences warns once per call when nothing listens", () => {
+  const warn = spyOn(console, "warn").mockImplementation(() => {});
+  const o = init(base);
+  o.openPreferences();
+  expect(warn).toHaveBeenCalledWith(
+    "[oknod] openPreferences() found no preferences dialog: add <CookiePreferences/> (React) or <oknod-preferences>, or call mountWidgets().",
+  );
+  warn.mockClear();
+  const off = o.on("open-preferences", () => {});
+  o.openPreferences();
+  expect(warn).not.toHaveBeenCalled();
+  off();
+  warn.mockRestore();
+});

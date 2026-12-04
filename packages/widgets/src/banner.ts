@@ -1,10 +1,18 @@
 import type { NormalizedConfig, Oknod } from "@oknod/core";
-import { esc, live, openModal, safeUrl } from "./dom.ts";
+import {
+  claim,
+  esc,
+  live,
+  openModal,
+  refocus,
+  release,
+  safeUrl,
+} from "./dom.ts";
 import { ICONS } from "./icons.ts";
 import { definePolicy } from "./policy.ts";
 import { definePreferences } from "./preferences.ts";
 import { injectStyles } from "./styles.ts";
-import { categoryText, type TextKey, t } from "./texts.ts";
+import { categoryText, retention, type TextKey, t } from "./texts.ts";
 import { applyTheme, resolveTheme } from "./theme.ts";
 import { defineTrigger } from "./trigger.ts";
 
@@ -39,7 +47,7 @@ class OknodBanner extends Base {
 
   connectedCallback() {
     const o = live(bound);
-    if (o?.status() !== "unknown" || this.#off) return;
+    if (o?.status() !== "unknown" || this.#off || !claim(this)) return;
     this.#o = o;
     const c = o.config;
     const url = safeUrl(c.privacyPolicyUrl);
@@ -51,7 +59,9 @@ class OknodBanner extends Base {
     }
     const variant = this.getAttribute("variant") ?? c.widget?.variant;
     const pos = this.getAttribute("position") ?? c.widget?.position;
-    const x = (k: TextKey, v?: Record<string, string>) => esc(t(c, k, v));
+    const months = retention(c);
+    const x = (k: TextKey, v: Record<string, string> = {}) =>
+      esc(t(c, k, { months, ...v }));
     const link = url ? `<a href="${esc(url)}">${x("policyLink")}</a>` : "";
     const id = `ok-t${++uid}`;
     const btn = (act: string, cls: string, key: TextKey) =>
@@ -65,13 +75,17 @@ class OknodBanner extends Base {
       const cats = Object.keys(c.categories).filter((k) => k !== "necessary");
       html = `<dialog class="ok-root ok-dialog ok-dialog--c" aria-labelledby="${id}">
 <div class="ok-head"><h2 id="${id}">${x("modalTitle")}</h2><button type="button" class="ok-btn ok-btn--link" data-act="reject">${x("continueWithout")}</button></div>
-<p>${x("modalBody", { count: String(cats.length) })}</p>
-<ul class="ok-cats">${cats
+<p>${x(cats.length ? (cats.length === 1 ? "modalBodyOne" : "modalBody") : "modalBodyNone", { count: String(cats.length) })}</p>
+${
+  cats.length
+    ? `<ul class="ok-cats">${cats
         .map((k) => {
           const { name, desc } = categoryText(c, k);
           return `<li class="ok-row">${ICONS[Object.hasOwn(CAT_ICON, k) ? (CAT_ICON[k] as keyof typeof ICONS) : "cookie"]}<div><div class="ok-cat-name">${esc(name)}</div><p>${esc(desc)}</p></div></li>`;
         })
-        .join("")}</ul>
+        .join("")}</ul>`
+    : ""
+}
 <div class="ok-actions ok-actions--2">${refuse}${accept}${custom("chooseByCategory")}</div>
 <p class="ok-foot">${x("keptFor")} ${link}</p></dialog>`;
     } else if (variant === "corner") {
@@ -106,13 +120,20 @@ class OknodBanner extends Base {
   #clear() {
     this.#off?.();
     this.#off = undefined;
+    const had = this.contains(document.activeElement);
     this.querySelector("dialog")?.close();
     this.replaceChildren();
+    // The trigger renders in the same change: wait a tick before looking for its button.
+    if (had)
+      queueMicrotask(() => {
+        if (document.activeElement === document.body) refocus();
+      });
   }
 
   disconnectedCallback() {
     this.#off?.();
     this.#off = undefined;
+    release(this);
   }
 }
 

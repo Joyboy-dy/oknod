@@ -13,6 +13,8 @@ export type TextKey =
   | "continueWithout"
   | "modalTitle"
   | "modalBody"
+  | "modalBodyOne"
+  | "modalBodyNone"
   | "chooseByCategory"
   | "keptFor"
   | "prefsTitle"
@@ -34,15 +36,13 @@ export type TextKey =
   | "catPreferencesDesc"
   | "acceptDocs"
   | "and"
-  | "readDocs"
   | "implicitPrefix"
-  | "optional"
-  | "required";
+  | "optional";
 
 export const TEXTS: Record<"fr" | "en", Record<TextKey, string>> = {
   fr: {
     title: "Vos choix sur les cookies",
-    body: "Nous utilisons des cookies pour mesurer l'audience et améliorer le site. Vous pouvez tout accepter, tout refuser ou choisir par catégorie. Votre choix est gardé 13 mois.",
+    body: "Nous utilisons des cookies pour mesurer l'audience et améliorer le site. Vous pouvez tout accepter, tout refuser ou choisir par catégorie. Votre choix est gardé {months}.",
     bodyShort:
       "Nous utilisons des cookies pour mesurer l'audience. Rien n'est déposé tant que vous n'avez pas choisi.",
     policyLink: "Politique de confidentialité",
@@ -55,8 +55,11 @@ export const TEXTS: Record<"fr" | "en", Record<TextKey, string>> = {
     modalTitle: "Avant de continuer",
     modalBody:
       "Ce site utilise des cookies pour {count} usages. Aucun n'est activé sans votre accord, et vous pouvez changer d'avis à tout moment depuis le pied de page.",
+    modalBodyOne:
+      "Ce site utilise des cookies pour 1 usage. Aucun n'est activé sans votre accord, et vous pouvez changer d'avis à tout moment depuis le pied de page.",
+    modalBodyNone: "Ce site n'utilise que des cookies nécessaires.",
     chooseByCategory: "Choisir par catégorie",
-    keptFor: "Choix gardé 13 mois.",
+    keptFor: "Choix gardé {months}.",
     prefsTitle: "Préférences de cookies",
     close: "Fermer sans enregistrer",
     alwaysOn: "Toujours actifs",
@@ -79,14 +82,12 @@ export const TEXTS: Record<"fr" | "en", Record<TextKey, string>> = {
     catPreferencesDesc: "Retiennent vos réglages, comme la langue.",
     acceptDocs: "J'accepte les {docs}.",
     and: "et",
-    readDocs: "J'ai lu la {docs}.",
     implicitPrefix: "En continuant, vous acceptez nos {docs}.",
     optional: "(facultatif)",
-    required: "obligatoire",
   },
   en: {
     title: "Your cookie choices",
-    body: "We use cookies to measure audience and improve the site. You can accept all, reject all or choose by category. Your choice is kept for 13 months.",
+    body: "We use cookies to measure audience and improve the site. You can accept all, reject all or choose by category. Your choice is kept for {months}.",
     bodyShort:
       "We use cookies to measure audience. Nothing is set until you have chosen.",
     policyLink: "Privacy policy",
@@ -99,8 +100,11 @@ export const TEXTS: Record<"fr" | "en", Record<TextKey, string>> = {
     modalTitle: "Before you continue",
     modalBody:
       "This site uses cookies for {count} purposes. None is enabled without your consent, and you can change your mind at any time from the footer.",
+    modalBodyOne:
+      "This site uses cookies for 1 purpose. None is enabled without your consent, and you can change your mind at any time from the footer.",
+    modalBodyNone: "This site only uses necessary cookies.",
     chooseByCategory: "Choose by category",
-    keptFor: "Choice kept for 13 months.",
+    keptFor: "Choice kept for {months}.",
     prefsTitle: "Cookie preferences",
     close: "Close without saving",
     alwaysOn: "Always active",
@@ -121,10 +125,8 @@ export const TEXTS: Record<"fr" | "en", Record<TextKey, string>> = {
     catPreferencesDesc: "Remember your settings, such as language.",
     acceptDocs: "I accept the {docs}.",
     and: "and",
-    readDocs: "I have read the {docs}.",
     implicitPrefix: "By continuing, you accept our {docs}.",
     optional: "(optional)",
-    required: "required",
   },
 };
 
@@ -137,6 +139,14 @@ export function t(
   return s.replace(/\{(\w+)\}/g, (m, n: string) =>
     Object.hasOwn(vars, n) ? (vars[n] as string) : m,
   );
+}
+
+/** "13 mois" / "1 month": how long the choice is kept, from config.consentMaxAgeDays. */
+export function retention(config: NormalizedConfig): string {
+  const n = Math.max(1, Math.round(config.consentMaxAgeDays / 30));
+  return config.locale === "fr"
+    ? `${n} mois`
+    : `${n} month${n === 1 ? "" : "s"}`;
 }
 
 const BUILTIN: Record<string, [TextKey, TextKey]> = {

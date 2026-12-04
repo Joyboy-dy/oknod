@@ -1,5 +1,5 @@
 import type { Oknod } from "@oknod/core";
-import { esc, live, openModal } from "./dom.ts";
+import { claim, esc, live, openModal, refocus, release } from "./dom.ts";
 import { ICONS } from "./icons.ts";
 import { categoryText, type TextKey, t } from "./texts.ts";
 import { applyTheme, resolveTheme } from "./theme.ts";
@@ -49,7 +49,7 @@ class OknodPreferences extends Base {
 
   connectedCallback() {
     const o = live(bound);
-    if (!o || this.#off) return;
+    if (!o || this.#off || !claim(this)) return;
     this.#o = o;
     this.#off = o.on("open-preferences", () => this.#open());
   }
@@ -58,6 +58,7 @@ class OknodPreferences extends Base {
     if (this.querySelector("dialog[open]")) this.#close();
     this.#off?.();
     this.#off = undefined;
+    release(this);
   }
 
   #open() {
@@ -117,7 +118,7 @@ class OknodPreferences extends Base {
     (this.querySelector("dialog") as HTMLDialogElement | null)?.close();
     const a = this.#opener;
     this.#opener = undefined;
-    if (a?.isConnected) a.focus();
+    refocus(a);
   }
 }
 
