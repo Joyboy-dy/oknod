@@ -63,9 +63,12 @@ test("every @oknod import in a code block is an exported entry and name", () => 
     "-e",
     `const o = {}; for (const f of ${JSON.stringify(files)}) o[f] = Object.keys(await import(f)); console.log(JSON.stringify(o));`,
   ]);
-  const keys: Record<string, string[]> = JSON.parse(run.stdout.toString());
-  for (const [spec, file, n] of wanted)
-    if (!keys[file]?.includes(n)) bad.push(`${n} is not exported by ${spec}`);
+  if (!run.success) bad.push(`loading the sources failed: ${run.stderr}`);
+  else {
+    const keys: Record<string, string[]> = JSON.parse(`${run.stdout}`);
+    for (const [spec, file, n] of wanted)
+      if (!keys[file]?.includes(n)) bad.push(`${n} is not exported by ${spec}`);
+  }
   expect(bad).toEqual([]);
 });
 
