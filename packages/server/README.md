@@ -10,7 +10,7 @@ bun add @oknod/server
 
 ## Main exports
 
-- `createOknodServer({ config, storage, signingKey, getSubject, ... })` returns `{ handler, recordAcceptance, latest, verify, publicKeys }`.
+- `createOknodServer({ config, storage, signingKey, getSubject, ... })` returns `{ handler, recordAcceptance, checkAcceptance, latest, verify, publicKeys }`.
 - `generateKeyPair()`, `importSigningKey`, `keyIdOf`.
 - `encodeAcceptanceToken`, `verifyProof`, `canonicalJson`, `hashDocuments`, `memoryStorage`.
 - Error classes `OknodBadRequest`, `OknodVersionMismatch`, `OknodMethodNotAllowed`.

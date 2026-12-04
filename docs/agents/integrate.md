@@ -264,12 +264,14 @@ With React 18, run these two calls once from a `useEffect(…, [])` in a client 
 
 **No backend, no bundler.** Put this in the `<head>` of every page, before any tracker script, with the config from step 3 inline (no `endpoint`, no `documents`). Pin the same version in both URLs (`@oknod/core@x.y.z`, `@oknod/widgets@x.y.z`). The console then shows one expected `[oknod]` info: no endpoint, no proofs.
 
+Replace `x.y.z` with the installed version in both URLs.
+
 ```html
 <script type="importmap">
   {
     "imports": {
-      "@oknod/core": "https://cdn.jsdelivr.net/npm/@oknod/core/dist/index.js",
-      "@oknod/widgets": "https://cdn.jsdelivr.net/npm/@oknod/widgets/dist/index.js"
+      "@oknod/core": "https://cdn.jsdelivr.net/npm/@oknod/core@x.y.z/dist/index.js",
+      "@oknod/widgets": "https://cdn.jsdelivr.net/npm/@oknod/widgets@x.y.z/dist/index.js"
     }
   }
 </script>
@@ -364,18 +366,24 @@ Without `@oknod/react`, write the elements (React 18 with TypeScript: declare th
 
 Each field adds a hidden `oknod_acceptance` input holding a token, empty while its box is unchecked. The form must be read as `FormData` (a `<form action>`, a server action, or `new FormData(form)`). If the submit handler sends JSON built from state (react-hook-form, controlled inputs), add `new FormData(event.currentTarget).getAll("oknod_acceptance")` to the payload and read that array on the server.
 
-In the server code that creates the user, refuse a form without a token **before** creating the user, then record every token **after** the user exists:
+In the server code that creates the user, validate the tokens **before** creating the user (`checkAcceptance` stores nothing, and throws when a required document has no valid token, which also covers a form sent before the fields rendered), then record every token **after** the user exists:
 
 ```ts
+import { OknodVersionMismatch } from "@oknod/server";
 import { getOknod } from "@/lib/oknod";
 
 const tokens = formData.getAll("oknod_acceptance").filter(Boolean) as string[];
-if (tokens.length === 0) {
-  // The fields render after hydration: a form sent before that, or without JavaScript, has no token.
-  throw new Error("Accept the terms of service to create an account."); // or the project's form error
+const oknod = await getOknod();
+try {
+  oknod.checkAcceptance(tokens, { require: ["terms", "privacy"] });
+} catch (e) {
+  throw new Error(
+    e instanceof OknodVersionMismatch
+      ? "The terms changed: reload the page and accept them again."
+      : "Accept the terms of service to create an account.",
+  ); // or the project's form error
 }
 const user = await createUser(/* the project's existing code */);
-const oknod = await getOknod();
 for (const token of tokens) {
   const proofs = await oknod.recordAcceptance({ subjectId: String(user.id), token, request });
   if (proofs.some((p) => p.documentId === "newsletter")) {
@@ -385,7 +393,8 @@ for (const token of tokens) {
 ```
 
 - Pass `request` when the handler has one; a server action has none, so leave it out.
-- Do not swallow errors from `recordAcceptance`. `OknodVersionMismatch` (HTTP 409 on the route) means the token's document version differs from the server's: usually a tab opened before a version change, so show "The terms have changed: reload the page and accept them again."; otherwise the browser and server configs differ, and both must import `lib/oknod-config.ts`.
+- Do not swallow errors from `recordAcceptance`. `OknodVersionMismatch` (HTTP 409 on the route) means the token's document version differs from the server's: usually a tab opened before a version change, so show "The terms changed: reload the page and accept them again."; otherwise the browser and server configs differ, and both must import `lib/oknod-config.ts`. `checkAcceptance` throws the same error classes, so the account is never created without its proofs.
+- After a terms bump, existing users have no proof for the new version: `const last = await oknod.latest(user.id, "terms")` and re-prompt when `last?.documentVersion !== config.documents.terms.version` (or `last?.action !== "accept"`), then `recordAcceptance` the new token.
 - The newsletter is never in the terms field, never implicit, never pre-checked, and the user is subscribed only when its proof exists.
 
 Details: [Recording acceptance at signup](https://github.com/Joyboy-dy/oknod/blob/main/README.md#recording-acceptance-at-signup), [React signup](https://github.com/Joyboy-dy/oknod/blob/main/packages/react/README.md#signup-with-document-acceptance).
@@ -405,7 +414,7 @@ The integration is done when every check passes. Run them against the dev server
 - [ ] With a browser (yours, or ask the user), in a private window: the banner shows, with "Reject all" and "Accept all" side by side and alike.
 - [ ] Before any click, `document.cookie` holds none of the services' cookies (`_ga`, `_fbp`, `_hj…`, `ph_…`), and the network panel shows no request to their domains.
 - [ ] After "Reject all": `document.cookie` contains `oknod=` and still no tracker cookie, `POST /api/oknod/consent` answered 201, and the newest row is `cookies | reject_all | banner | anonymous`. After reopening and accepting a category, its tracker loads.
-- [ ] Signup with the terms box checked and the newsletter box empty adds `terms` and `privacy` rows (`accept | checkbox | user`) and no `newsletter` row. Checking the newsletter box adds one.
+- [ ] Signup with the terms box checked and the newsletter box empty adds `terms` and `privacy` rows (`accept | checkbox | user`) and no `newsletter` row. Checking the newsletter box adds one. Submitting with the terms box empty shows the form error and creates no user.
 - [ ] Undeclared trackers: in development only, call `startDevWatch(oknod.config)` right after `init` (React: in an effect with `useOknod()`), browse the main pages, then remove the call. Each `[oknod] undeclared cookie` or `[oknod] third-party script … is not gated` warning is a service to declare (step 3) or a script to gate (step 6).
 
   ```ts
@@ -424,6 +433,7 @@ The integration is done when every check passes. Run them against the dev server
 | 415 `unsupported_media_type` | A POST without `content-type: application/json`. This is the CSRF guard: send JSON, do not relax it. |
 | 500 `internal` | The server log has an `[oknod]` line with the cause, usually a missing `oknod_proofs` table (run the migration) or a throwing `getSubject`. |
 | `[oknod] the signing key is missing…` on the first oknod request | `OKNOD_SIGNING_KEY` is not set where the running server reads its environment: redo step 4, then restart the server. |
+| Signup refused with "Accept the terms" although the box is checked | `checkAcceptance` threw `OknodBadRequest`: the form was sent before the fields rendered, a token is malformed, or `require` names a document the form does not offer. Read the `[oknod]` message in the error. |
 | No banner | The provider or `mountWidgets` is missing, or a consent cookie already exists: use a new private window. |
 
 ## 9. Never

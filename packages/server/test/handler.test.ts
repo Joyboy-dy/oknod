@@ -303,6 +303,34 @@ test("recordAcceptance", async () => {
   ).rejects.toThrow();
 });
 
+test("checkAcceptance validates without storing", async () => {
+  const tok = (d: [string, string][], m: "checkbox" | "implicit_continue") =>
+    encodeAcceptanceToken({ d, m });
+  const terms = tok([["terms", "3"]], "checkbox");
+  expect(
+    server.checkAcceptance([terms], { require: ["terms"] }),
+  ).toBeUndefined();
+  expect(server.checkAcceptance([terms])).toBeUndefined();
+  expect(() => server.checkAcceptance([], { require: ["terms"] })).toThrow(
+    OknodBadRequest,
+  );
+  const nl = tok([["newsletter", "1"]], "checkbox");
+  expect(() => server.checkAcceptance([nl], { require: ["terms"] })).toThrow(
+    /\[oknod\] .*terms.*:/,
+  );
+  expect(() =>
+    server.checkAcceptance([tok([["terms", "2"]], "checkbox")]),
+  ).toThrow(OknodVersionMismatch);
+  expect(() =>
+    server.checkAcceptance([tok([["newsletter", "1"]], "implicit_continue")]),
+  ).toThrow(OknodMethodNotAllowed);
+  expect(() => server.checkAcceptance(["!!"])).toThrow(OknodBadRequest);
+  expect((await all("u1")).length).toBe(0);
+  expect(
+    (await storage.list({ subjectId: "u1", subjectType: "user" })).length,
+  ).toBe(0);
+});
+
 test("accept route", async () => {
   const token = encodeAcceptanceToken({ d: [["terms", "3"]], m: "checkbox" });
   expect((await post("/accept", { token })).status).toBe(401);

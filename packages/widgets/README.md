@@ -110,14 +110,21 @@ The banner removes its content once the visitor chooses. The trigger appears aft
 
 ![Signup form with acceptance fields](../../docs/images/policy.png)
 
-Each element adds a hidden `oknod_acceptance` field holding a token. The token is read from the live checkbox when the form is submitted (empty when the box is unchecked), so reset and programmatic changes stay correct. On the server, refuse a form without a token before creating the user (a form sent before the elements render, or without JavaScript, has none), then record each non-empty token:
+Each element adds a hidden `oknod_acceptance` field holding a token. The token is read from the live checkbox when the form is submitted (empty when the box is unchecked), so reset and programmatic changes stay correct. On the server, call `checkAcceptance` before creating the user (it stores nothing, and throws when a required document has no valid token: a form sent before the elements render, or without JavaScript, has none), then record each non-empty token:
 
 ```ts
 const tokens = formData.getAll("oknod_acceptance").filter(Boolean) as string[];
-if (tokens.length === 0)
-  throw new Error("Accept the terms of service to create an account.");
-const user = await createUser(/* … */);
-const oknod = await getOknod(); // lazy createOknodServer, see the root README
+const oknod = await getOknod();
+try {
+  oknod.checkAcceptance(tokens, { require: ["terms", "privacy"] }); // stores nothing
+} catch (e) {
+  throw new Error(
+    e instanceof OknodVersionMismatch
+      ? "The terms changed: reload the page and accept them again."
+      : "Accept the terms of service to create an account.",
+  );
+}
+const user = await createUser(/* … */); // lazy createOknodServer, see the root README
 for (const token of tokens)
   await oknod.recordAcceptance({ subjectId: user.id, token, request });
 ```

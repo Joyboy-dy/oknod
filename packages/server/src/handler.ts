@@ -35,6 +35,12 @@ export interface OknodServer {
     request?: Request;
   }): Promise<Proof[]>;
   /**
+   * Validate acceptance tokens exactly like `recordAcceptance`, without storing anything.
+   * Throws `OknodBadRequest` when a document in `opts.require` is covered by no token.
+   * Call it before creating the account, then `recordAcceptance` after.
+   */
+  checkAcceptance(tokens: string[], opts?: { require?: string[] }): void;
+  /**
    * Newest proof for the subject and document, as stored: it may be a `withdraw`
    * or an old version. Check it before treating the subject as consenting:
    * `last?.action === "accept" && last.documentVersion === currentVersion`.
@@ -128,12 +134,9 @@ export async function createOknodServer(
       ]),
     );
 
-  async function recordAcceptance(a: {
-    subjectId: string;
-    token: string;
-    request?: Request;
-  }): Promise<Proof[]> {
-    const t = decodeToken(a.token);
+  /** Decode and validate a token against the config. Stores nothing. */
+  function parseToken(token: string) {
+    const t = decodeToken(token);
     if (
       t.d.length < 1 ||
       t.d.length > 20 ||
@@ -174,6 +177,29 @@ export async function createOknodServer(
       throw new OknodBadRequest(
         "[oknod] a marketing document shares a token with other documents: give it its own optional checkbox, so it gets its own token.",
       );
+    return t;
+  }
+
+  function checkAcceptance(
+    tokens: string[],
+    opts?: { require?: string[] },
+  ): void {
+    const covered = new Set(
+      tokens.flatMap((x) => parseToken(x).d.map((e) => e[0])),
+    );
+    const missing = (opts?.require ?? []).filter((id) => !covered.has(id));
+    if (missing.length)
+      throw new OknodBadRequest(
+        `[oknod] no acceptance token covers ${missing.map((id) => `"${id}"`).join(", ")}: render <oknod-policy document="..."> for each required document and pass every oknod_acceptance value.`,
+      );
+  }
+
+  async function recordAcceptance(a: {
+    subjectId: string;
+    token: string;
+    request?: Request;
+  }): Promise<Proof[]> {
+    const t = parseToken(a.token);
     // Append-only, no rollback: a storage failure part-way can leave earlier entries stored.
     const out: Proof[] = [];
     for (const [id, version] of t.d)
@@ -391,6 +417,7 @@ export async function createOknodServer(
       }
     },
     recordAcceptance,
+    checkAcceptance,
     latest: async (subjectId, documentId) =>
       (
         await storage.list({

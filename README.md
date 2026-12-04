@@ -221,14 +221,21 @@ const last = await oknod.latest(user.id, "newsletter"); // Proof | null
 const subscribed = last?.action === "accept" && last.documentVersion === "1"; // the current version
 ```
 
-With the widgets you do not build tokens by hand: each `<oknod-policy-acceptance>` (or `<PolicyAcceptance>` in React) submits a token in the `oknod_acceptance` field, and your handler records each one. The fields render in the browser after hydration, so a form sent before that (or without JavaScript) has no token: refuse it before creating the user.
+With the widgets you do not build tokens by hand: each `<oknod-policy-acceptance>` (or `<PolicyAcceptance>` in React) submits a token in the `oknod_acceptance` field, and your handler records each one. The fields render in the browser after hydration, so a form sent before that (or without JavaScript) has no token: `checkAcceptance` validates the tokens and refuses it before the user is created (`OknodVersionMismatch` means a stale terms version, and `OknodVersionMismatch` and `OknodBadRequest` come from `@oknod/server`).
 
 ```ts
 const tokens = formData.getAll("oknod_acceptance").filter(Boolean) as string[];
-if (tokens.length === 0)
-  throw new Error("Accept the terms of service to create an account.");
-const user = await createUser(/* … */);
 const oknod = await getOknod();
+try {
+  oknod.checkAcceptance(tokens, { require: ["terms", "privacy"] }); // stores nothing
+} catch (e) {
+  throw new Error(
+    e instanceof OknodVersionMismatch
+      ? "The terms changed: reload the page and accept them again."
+      : "Accept the terms of service to create an account.",
+  );
+}
+const user = await createUser(/* … */);
 for (const token of tokens)
   await oknod.recordAcceptance({ subjectId: user.id, token, request });
 ```

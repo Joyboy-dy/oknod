@@ -134,6 +134,7 @@ export function SignupForm() {
 ```ts
 // app/signup/actions.ts
 "use server";
+import { OknodVersionMismatch } from "@oknod/server";
 import { getOknod } from "@/lib/oknod"; // lazy createOknodServer({ config: oknodConfig, … }), see the root README
 
 export async function signup(formData: FormData) {
@@ -141,14 +142,21 @@ export async function signup(formData: FormData) {
   const tokens = formData
     .getAll("oknod_acceptance")
     .filter(Boolean) as string[];
-  // The fields render after hydration: a form sent before that has no token.
-  if (tokens.length === 0)
-    throw new Error("Accept the terms of service to create an account.");
+  // Validates and stores nothing; a form sent before the fields rendered has no token.
+  const oknod = await getOknod();
+  try {
+    oknod.checkAcceptance(tokens, { require: ["terms", "privacy"] });
+  } catch (e) {
+    throw new Error(
+      e instanceof OknodVersionMismatch
+        ? "The terms changed: reload the page and accept them again."
+        : "Accept the terms of service to create an account.",
+    );
+  }
   const user = await createUser({
     email: String(formData.get("email")),
     password: String(formData.get("password")),
   });
-  const oknod = await getOknod();
   for (const token of tokens)
     await oknod.recordAcceptance({ subjectId: user.id, token });
 }
@@ -191,16 +199,24 @@ export const Route = createRootRoute({
 import { PolicyAcceptance } from "@oknod/react";
 import { createFileRoute } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
+import { OknodVersionMismatch } from "@oknod/server";
 import { getOknod } from "~/lib/oknod"; // lazy createOknodServer({ config: oknodConfig, … })
 
 const signup = createServerFn({ method: "POST" })
   .inputValidator((data: FormData) => data)
   .handler(async ({ data }) => {
     const tokens = data.getAll("oknod_acceptance").filter(Boolean) as string[];
-    if (tokens.length === 0)
-      throw new Error("Accept the terms of service to create an account.");
-    const user = await createUser({ email: String(data.get("email")) });
     const oknod = await getOknod();
+    try {
+      oknod.checkAcceptance(tokens, { require: ["terms", "privacy"] });
+    } catch (e) {
+      throw new Error(
+        e instanceof OknodVersionMismatch
+          ? "The terms changed: reload the page and accept them again."
+          : "Accept the terms of service to create an account.",
+      );
+    }
+    const user = await createUser({ email: String(data.get("email")) });
     for (const token of tokens)
       await oknod.recordAcceptance({ subjectId: user.id, token });
   });
