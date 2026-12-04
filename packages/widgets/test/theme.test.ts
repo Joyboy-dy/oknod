@@ -59,13 +59,22 @@ test("applyTheme writes --ok-* including ring", () => {
   expect(el.style.getPropertyValue("--ok-ring")).toBe("#18181b");
 });
 
-test("prefers-color-scheme dark via matchMedia", () => {
+test("OS dark only applies when the page declares color-scheme dark", () => {
   const orig = window.matchMedia;
   window.matchMedia = ((q: string) => ({
     matches: q.includes("dark"),
   })) as typeof window.matchMedia;
   try {
+    expect(resolveTheme().bg).toBe("#ffffff");
+    root.style.setProperty("color-scheme", "light dark");
     expect(resolveTheme().bg).toBe("#18181b");
+    root.style.removeProperty("color-scheme");
+    const meta = document.createElement("meta");
+    meta.name = "color-scheme";
+    meta.content = "light dark";
+    document.head.append(meta);
+    expect(resolveTheme().bg).toBe("#18181b");
+    meta.remove();
   } finally {
     window.matchMedia = orig;
   }

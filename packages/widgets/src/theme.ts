@@ -27,11 +27,15 @@ const BARE_HSL = /^-?[\d.]+(deg)?\s+[\d.]+%\s+[\d.]+%(\s*\/\s*[\d.]+%?)?$/;
 export function resolveTheme(doc: Document = document): OkTheme {
   const html = doc.documentElement;
   const view = doc.defaultView;
+  const cs = view?.getComputedStyle(html);
+  // The OS preference only counts when the page says it supports dark (color-scheme), so a light-only site never gets a dark banner.
+  const optsIn = /dark/.test(
+    `${cs?.colorScheme ?? ""} ${doc.querySelector('meta[name="color-scheme"]')?.getAttribute("content") ?? ""}`,
+  );
   const dark =
     html.classList.contains("dark") ||
     html.getAttribute("data-theme") === "dark" ||
-    !!view?.matchMedia?.("(prefers-color-scheme: dark)").matches;
-  const cs = view?.getComputedStyle(html);
+    (optsIn && !!view?.matchMedia?.("(prefers-color-scheme: dark)").matches);
   const read = (name: string) => cs?.getPropertyValue(name).trim() ?? "";
   const theme = { font: "inherit" } as OkTheme;
   for (const k of Object.keys(MAP) as Token[]) {

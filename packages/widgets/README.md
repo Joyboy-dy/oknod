@@ -150,7 +150,7 @@ Values are read once from the page when a widget renders. Order: `--oknod-*`, th
 | `--oknod-primary-fg` | `--primary-foreground` | `#ffffff`     | `#18181b`    |
 | `--oknod-radius`     | `--radius`             | `10px`        | `10px`       |
 
-shadcn v4 variables hold full colors (`oklch(…)`) and are used as they are. shadcn v3 variables hold bare HSL components (`222.2 47.4% 11.2%`); they are wrapped in `hsl(…)` for you. Dark mode applies when `<html>` has the `dark` class, `data-theme="dark"`, or the browser prefers a dark scheme. Text uses the font of the page.
+shadcn v4 variables hold full colors (`oklch(…)`) and are used as they are. shadcn v3 variables hold bare HSL components (`222.2 47.4% 11.2%`); they are wrapped in `hsl(…)` for you. Dark mode applies when `<html>` has the `dark` class or `data-theme="dark"`, or when the browser prefers a dark scheme **and** the page declares it supports one (`color-scheme: light dark` on `html`, or `<meta name="color-scheme" content="light dark">`). A light-only site therefore never shows a dark banner. Text uses the font of the page.
 
 ```css
 :root {
