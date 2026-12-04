@@ -7,14 +7,18 @@ const fail = (msg: string): never => {
   process.exit(1);
 };
 
-let chromium: typeof import("playwright").chromium;
-try {
-  ({ chromium } = await import("playwright"));
-} catch {
+const pw: typeof import("playwright") = await import("playwright").catch(() =>
   fail(
     "Playwright is not installed: run bun add -d playwright@1.65.2, then npx playwright install chromium.",
+  ),
+);
+const { chromium } = pw;
+// OKNOD_BROWSER=firefox|webkit runs the same e2e on the other engines (WebKit = Safari's engine).
+const engine = process.env.OKNOD_BROWSER ?? "chromium";
+if (!["chromium", "firefox", "webkit"].includes(engine))
+  fail(
+    `OKNOD_BROWSER=${engine} is not supported: use chromium, firefox or webkit.`,
   );
-}
 
 const CFT =
   "Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing";
@@ -49,9 +53,21 @@ function findChromium(): string | undefined {
 }
 
 const executablePath =
-  findChromium() ??
-  fail(
-    "no installed Chromium found: set OKNOD_CHROMIUM to a Chromium executable, or run npx playwright install chromium.",
-  );
+  engine === "chromium"
+    ? (findChromium() ??
+      fail(
+        "no installed Chromium found: set OKNOD_CHROMIUM to a Chromium executable, or run npx playwright install chromium.",
+      ))
+    : undefined;
 
-export const launch = () => chromium.launch({ executablePath });
+export const launch = async () => {
+  if (engine === "chromium") return chromium.launch({ executablePath });
+  try {
+    return await pw[engine as "firefox" | "webkit"].launch();
+  } catch (e) {
+    return fail(
+      `${engine} could not start (${String(e).split("\n")[0]}): run npx playwright install ${engine}.`,
+    );
+  }
+};
+console.log(`e2e browser: ${engine}`);
