@@ -65,6 +65,12 @@ try {
       [cfg, variant] as const,
     );
     await page.waitForSelector("oknod-banner button");
+    // Measure once the enter animation is over: its transform scales the boxes.
+    await page.waitForFunction(
+      () =>
+        document.querySelector("oknod-banner .ok-root")?.getAnimations()
+          .length === 0,
+    );
     return page;
   };
   const same = async (
@@ -144,11 +150,11 @@ try {
     ),
     false,
   );
-  assert.equal(
-    await page.evaluate(
-      () => document.querySelector("oknod-banner")?.children.length ?? 0,
-    ),
-    0,
+  // The refusal is recorded at once; the dialog leaves after its exit animation.
+  await page.waitForFunction(
+    () => document.querySelector("oknod-banner")?.children.length === 0,
+    undefined,
+    { timeout: 3000 },
   );
   await page.close();
   console.log("banner e2e ok");

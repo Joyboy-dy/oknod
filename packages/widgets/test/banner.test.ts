@@ -2,6 +2,7 @@ import "./dom";
 import { afterEach, beforeEach, expect, mock, spyOn, test } from "bun:test";
 import { init, type Oknod, type OknodConfig } from "@oknod/core";
 import { defineWidgets, mountWidgets } from "../src/banner.ts";
+import { holdExit } from "./dom";
 import { resetOknod } from "./reset.ts";
 
 const w = window as unknown as Record<string, unknown>;
@@ -326,4 +327,74 @@ test("modal closed by a choice sends focus to the trigger when the opener is gon
   expect(document.activeElement).toBe(
     document.querySelector("oknod-trigger button"),
   );
+});
+
+const tick = (ms = 0) => new Promise((r) => setTimeout(r, ms));
+
+test("exit removes immediately without the Web Animations API", () => {
+  const proto = Element.prototype as unknown as { getAnimations?: unknown };
+  const real = proto.getAnimations;
+  proto.getAnimations = undefined;
+  try {
+    for (const v of ["banner", "corner", "modal"] as const) {
+      resetOknod();
+      document.body.innerHTML = "";
+      document.cookie = "oknod=; Max-Age=0; Path=/";
+      mount(cfg, v);
+      btn("Tout accepter").click();
+      expect(banner().children.length, v).toBe(0);
+    }
+  } finally {
+    proto.getAnimations = real;
+  }
+});
+
+test("A exit: choice recorded at once, bar inert until the animation ends, no double proof", async () => {
+  const x = holdExit(1e4);
+  try {
+    const o = mount();
+    btn("Tout accepter").click();
+    btn("Tout accepter").click();
+    btn("Tout refuser").click();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(o.getConsent().analytics).toBe(true);
+    const root = banner().firstElementChild as HTMLElement;
+    expect(root.classList.contains("ok-out")).toBe(true);
+    expect(root.inert).toBe(true);
+    x.finish();
+    await tick();
+    expect(banner().children.length).toBe(0);
+  } finally {
+    x.restore();
+  }
+});
+
+test("C exit: Escape refuses at once; Escape or a click during the exit records nothing; closes after, focus to the trigger", async () => {
+  const x = holdExit(20);
+  try {
+    const o = init(cfg);
+    mountWidgets(o, { variant: "modal" });
+    const d = banner().querySelector("dialog") as HTMLDialogElement;
+    const first = banner().querySelector("button");
+    const cancel = () =>
+      d.dispatchEvent(new Event("cancel", { cancelable: true }));
+    cancel();
+    expect(lastBody()).toMatchObject({
+      action: "reject_all",
+      method: "banner",
+    });
+    cancel();
+    btn("Tout accepter").click();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(d.open).toBe(true);
+    expect(document.activeElement).toBe(first);
+    await tick(120); // nothing finishes the animation: the timeout fallback must
+    expect(d.open).toBe(false);
+    expect(banner().children.length).toBe(0);
+    expect(document.activeElement).toBe(
+      document.querySelector("oknod-trigger button"),
+    );
+  } finally {
+    x.restore();
+  }
 });

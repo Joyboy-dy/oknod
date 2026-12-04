@@ -73,6 +73,12 @@ try {
   await page.click("oknod-banner [data-act=reject]");
   const trigger = page.locator("oknod-trigger button");
   await trigger.waitFor({ timeout: 3000 });
+  // Measure once the enter animation (fade + scale) is over.
+  await page.waitForFunction(
+    () =>
+      document.querySelector("oknod-trigger .ok-root")?.getAnimations()
+        .length === 0,
+  );
   const box = await trigger.boundingBox();
   assert.ok(box && box.width >= 44 && box.height >= 44, "44px target");
   assert.ok(box.x > 500, "bottom-right position");
@@ -84,11 +90,10 @@ try {
     "tooltip on hover",
   );
   await page.mouse.move(5, 5);
-  assert.equal(
-    await page.locator("oknod-trigger [role=tooltip]").isVisible(),
-    false,
-    "tooltip hidden otherwise",
-  );
+  // The tooltip fades out (~120 ms) before it is hidden.
+  await page
+    .locator("oknod-trigger [role=tooltip]")
+    .waitFor({ state: "hidden", timeout: 3000 });
   assert.equal(
     await page.evaluate(() =>
       document.activeElement?.matches("button.ok-trigger"),

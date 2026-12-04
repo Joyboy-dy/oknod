@@ -54,3 +54,21 @@ test("close icon button grows to 48px on mobile", () => {
     /max-width:479px\)\{[^@]*\.ok-icon-btn\{width:48px;height:48px\}/,
   );
 });
+
+test("motion: shared host-tunable timings, opacity and transform only, nothing under reduced motion", () => {
+  expect(CSS).toContain(
+    "--ok-enter:var(--oknod-enter,.2s cubic-bezier(.16,1,.3,1))",
+  );
+  expect(CSS).toContain(
+    "--ok-exit:var(--oknod-exit,.14s cubic-bezier(.4,0,1,1))",
+  );
+  for (const k of CSS.matchAll(/@keyframes [\w-]+\{(.*?)\}\}/g))
+    for (const p of (k[1] ?? "").matchAll(/([a-z-]+):/g))
+      expect(["opacity", "transform"]).toContain(p[1] as string);
+  expect(CSS).toMatch(
+    /\.ok-root\.ok-out\{animation:oknod-out var\(--ok-exit\)/,
+  );
+  expect(CSS).toContain(
+    "prefers-reduced-motion:reduce){.ok-root,.ok-root *,.ok-root *::before,.ok-root *::after{transition:none!important;animation:none!important}.ok-root::backdrop{animation:none!important}",
+  );
+});

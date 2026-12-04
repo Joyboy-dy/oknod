@@ -8,3 +8,24 @@ if (!("document" in globalThis))
       suppressInsecureJavaScriptEnvironmentWarning: true,
     },
   });
+
+/** Makes every `.ok-out` exit report a running CSS animation; `finish()` ends it, else the timeout fallback (endTime + 50 ms) does. */
+export function holdExit(endTime = 20) {
+  const proto = Element.prototype as unknown as { getAnimations: unknown };
+  const real = proto.getAnimations;
+  let finish = () => {};
+  const finished = new Promise<void>((r) => {
+    finish = r;
+  });
+  proto.getAnimations = function (this: Element) {
+    return this.classList.contains("ok-out")
+      ? [{ finished, effect: { getComputedTiming: () => ({ endTime }) } }]
+      : [];
+  };
+  return {
+    finish: () => finish(),
+    restore: () => {
+      proto.getAnimations = real;
+    },
+  };
+}

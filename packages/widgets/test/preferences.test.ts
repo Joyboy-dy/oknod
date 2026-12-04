@@ -2,6 +2,7 @@ import "./dom";
 import { afterEach, beforeEach, expect, mock, spyOn, test } from "bun:test";
 import { init, type OknodConfig } from "@oknod/core";
 import { mountWidgets } from "../src/banner.ts";
+import { holdExit } from "./dom";
 import { resetOknod } from "./reset.ts";
 
 const w = window as unknown as Record<string, unknown>;
@@ -319,4 +320,29 @@ test("after a save the focus goes to the trigger when the opener is gone", () =>
   expect(document.activeElement).toBe(
     document.querySelector("oknod-trigger button"),
   );
+});
+
+test("exit: a double click or Escape during the exit records one proof; closes after, focus back to the opener", async () => {
+  const x = holdExit(1e4);
+  try {
+    const o = mount();
+    const opener = document.createElement("button");
+    document.body.appendChild(opener);
+    opener.focus();
+    o.openPreferences();
+    const d = dlg();
+    btn("Enregistrer mes choix").click();
+    btn("Enregistrer mes choix").click();
+    btn("Tout accepter").click();
+    cancel(d);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(lastBody().method).toBe("preferences");
+    expect(d.open).toBe(true);
+    x.finish();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(d.open).toBe(false);
+    expect(document.activeElement).toBe(opener);
+  } finally {
+    x.restore();
+  }
 });

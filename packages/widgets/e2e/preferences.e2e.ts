@@ -106,7 +106,14 @@ try {
     { timeout: 1000 },
   );
   await page.keyboard.press("Escape");
-  assert.equal(await prefsOpen(), false, "Escape closes preferences");
+  // Closed after the exit animation: wait for it, never a fixed delay.
+  const prefsClosed = () =>
+    page.waitForFunction(
+      () => !document.querySelector("oknod-preferences dialog[open]"),
+      undefined,
+      { timeout: 3000 },
+    );
+  await prefsClosed();
   assert.equal(await bannerOpen(), true, "C stays open");
   assert.equal(await hasCookie(), false, "nothing recorded");
   assert.equal(
@@ -141,13 +148,12 @@ try {
     ),
     true,
   );
-  assert.equal(
-    await page.evaluate(
-      () => document.querySelector("oknod-banner")?.children.length ?? 0,
-    ),
-    0,
+  await page.waitForFunction(
+    () => document.querySelector("oknod-banner")?.children.length === 0,
+    undefined,
+    { timeout: 3000 },
   );
-  assert.equal(await prefsOpen(), false);
+  await prefsClosed();
   await page.close();
   console.log("preferences e2e ok");
 } finally {

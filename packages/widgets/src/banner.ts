@@ -2,6 +2,7 @@ import type { NormalizedConfig, Oknod } from "@oknod/core";
 import {
   claim,
   esc,
+  leave,
   live,
   openModal,
   refocus,
@@ -103,14 +104,14 @@ ${
     const root = this.firstElementChild as HTMLElement;
     applyTheme(root, resolveTheme());
     this.#off = o.on("change", () => this.#clear());
-    if (variant === "modal") this.#openDialog(root as HTMLDialogElement, o);
+    if (variant === "modal") this.#openDialog(root as HTMLDialogElement);
   }
 
-  #openDialog(d: HTMLDialogElement, o: Oknod) {
+  #openDialog(d: HTMLDialogElement) {
     openModal(d, () => {
       // Escape on a preferences dialog stacked over C must not refuse here.
       if (document.querySelector("oknod-preferences dialog[open]")) return;
-      o.rejectAll("banner");
+      this.#o?.rejectAll("banner");
       this.#clear();
     });
     d.querySelector("button")?.focus();
@@ -118,16 +119,28 @@ ${
 
   // Emptied, not removed: a framework that owns the node must still be able to unmount it.
   #clear() {
-    this.#off?.();
+    if (!this.#off) return;
+    this.#off();
     this.#off = undefined;
-    const had = this.contains(document.activeElement);
-    this.querySelector("dialog")?.close();
-    this.replaceChildren();
+    this.#o = undefined; // a click or Escape during the exit records nothing
+    const root = this.firstElementChild as HTMLElement | null;
+    const modal = root?.localName === "dialog";
     // The trigger renders in the same change: wait a tick before looking for its button.
-    if (had)
+    const back = () =>
       queueMicrotask(() => {
-        if (document.activeElement === document.body) refocus();
+        const a = document.activeElement;
+        if (a === document.body || this.contains(a)) refocus();
       });
+    // A and B are not modal: focus moves on now and they go inert. C keeps focus until it closes.
+    if (root && !modal) {
+      if (this.contains(document.activeElement)) back();
+      root.inert = true;
+    }
+    leave(root, () => {
+      if (modal) (root as HTMLDialogElement).close();
+      this.replaceChildren();
+      if (modal) back();
+    });
   }
 
   disconnectedCallback() {

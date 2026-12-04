@@ -123,7 +123,10 @@ test("CSS: fixed trigger under the dialogs, tooltip on hover and focus-visible o
     /\.ok-root \.ok-trigger\{[^}]*border:1px solid var\(--ok-border\)/,
   );
   expect(CSS).toContain("box-shadow:0 4px 14px rgba(0,0,0,.10)");
-  expect(CSS).toMatch(/\.ok-root\.ok-trigger-box \.ok-tip\{[^}]*display:none/);
+  // Hidden by visibility, not display, so it can fade out; [hidden] (Escape) still removes it at once.
+  expect(CSS).toMatch(
+    /\.ok-root\.ok-trigger-box \.ok-tip\{[^}]*visibility:hidden;opacity:0/,
+  );
   expect(CSS).toContain(".ok-trigger:focus-visible+.ok-tip");
   expect(CSS).toContain(".ok-trigger:hover+.ok-tip");
   const z = Number(CSS.match(/\.ok-trigger-box\{[^}]*z-index:(\d+)/)?.[1]);

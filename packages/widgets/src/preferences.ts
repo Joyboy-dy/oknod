@@ -1,5 +1,5 @@
 import type { Oknod } from "@oknod/core";
-import { claim, esc, live, openModal, refocus, release } from "./dom.ts";
+import { claim, esc, leave, live, openModal, refocus, release } from "./dom.ts";
 import { ICONS } from "./icons.ts";
 import { categoryText, type TextKey, t } from "./texts.ts";
 import { applyTheme, resolveTheme } from "./theme.ts";
@@ -21,7 +21,8 @@ class OknodPreferences extends Base {
         .closest?.("[data-act]")
         ?.getAttribute("data-act");
       const o = this.#o;
-      if (!act || !o) return;
+      // During the exit a second click (double click, Escape then click) records nothing.
+      if (!act || !o || this.querySelector(".ok-out")) return;
       if (act === "save") {
         const choices: Record<string, boolean> = {};
         for (const i of Array.from(
@@ -115,10 +116,14 @@ class OknodPreferences extends Base {
   }
 
   #close() {
-    (this.querySelector("dialog") as HTMLDialogElement | null)?.close();
+    const d = this.querySelector("dialog");
+    if (!d || d.matches(".ok-out")) return;
     const a = this.#opener;
     this.#opener = undefined;
-    refocus(a);
+    leave(d, () => {
+      d.close();
+      refocus(a);
+    });
   }
 }
 

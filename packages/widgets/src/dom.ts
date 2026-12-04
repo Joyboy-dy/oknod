@@ -28,12 +28,37 @@ export function release(el: Element): void {
   warned.delete(el.localName);
 }
 
-/** Gives focus back to the opener, or to the trigger button when the opener is gone. */
+/** Gives focus back to the opener, or to the trigger button when the opener is gone or leaving. */
 export function refocus(a?: HTMLElement | null): void {
-  (a?.isConnected
+  (a?.isConnected && !a.closest(".ok-out")
     ? a
     : document.querySelector<HTMLElement>("oknod-trigger button")
   )?.focus();
+}
+
+/** Plays the `.ok-out` CSS exit of `el`, then runs `done` once. Instant without the Web Animations API or under reduced motion. */
+export function leave(el: Element | null, done: () => void): void {
+  let left = false;
+  const end = () => {
+    if (!left) {
+      left = true;
+      done();
+    }
+  };
+  el?.classList.add("ok-out");
+  const a = el?.getAnimations?.() ?? [];
+  if (!a.length) {
+    end();
+    return;
+  }
+  // A finish that never comes (cancelled, throttled tab) must not keep the widget on screen.
+  setTimeout(
+    end,
+    Math.max(
+      ...a.map((x) => Number(x.effect?.getComputedTiming().endTime) || 0),
+    ) + 50,
+  );
+  Promise.all(a.map((x) => x.finished)).then(end, end);
 }
 
 export const esc = (s: string) =>

@@ -8,7 +8,7 @@ Open-source cookie consent with signed proofs of acceptance. The browser library
 | -------------------------------------- | ------------------------------- |
 | ![Corner card](docs/images/corner.png) | ![Modal](docs/images/modal.png) |
 
-Status: `@oknod/core`, `@oknod/server`, the Drizzle and Prisma storage adapters, the widgets (`@oknod/widgets`) and the React bindings (`@oknod/react`) are available. Core plus all widgets weigh about 12.7 KB gzip. A CLI is coming later. You can also skip the widgets and build your own UI on top of `acceptAll`, `rejectAll` and `set`.
+Status: `@oknod/core`, `@oknod/server`, the Drizzle and Prisma storage adapters, the widgets (`@oknod/widgets`) and the React bindings (`@oknod/react`) are available. Core plus all widgets weigh about 13.3 KB gzip. A CLI is coming later. You can also skip the widgets and build your own UI on top of `acceptAll`, `rejectAll` and `set`.
 
 | Package                              | Purpose                                                                                 |
 | ------------------------------------ | --------------------------------------------------------------------------------------- |
