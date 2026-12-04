@@ -69,6 +69,13 @@ test("motion: shared host-tunable timings, opacity and transform only, nothing u
     /\.ok-root\.ok-out\{animation:oknod-out var\(--ok-exit\)/,
   );
   expect(CSS).toContain(
-    "prefers-reduced-motion:reduce){.ok-root,.ok-root *,.ok-root *::before,.ok-root *::after{transition:none!important;animation:none!important}.ok-root::backdrop{animation:none!important}",
+    "prefers-reduced-motion:reduce){.ok-root,.ok-root *,.ok-root *::before,.ok-root *::after{transition:none!important;animation:none!important}.ok-root::backdrop{animation:none!important}.ok-root :is(.ok-btn,.ok-icon-btn):active{transform:none}}",
   );
+  // Older engines do not let ::backdrop inherit the timings from the dialog.
+  expect(CSS).toMatch(
+    /\.ok-dialog::backdrop\{[^}]*--ok-enter:var\(--oknod-enter,[^}]*--ok-exit:var\(--oknod-exit,/,
+  );
+  // Buttons share the 150 ms of the switch and chevron.
+  expect(CSS).toMatch(/\.ok-btn\{[^}]*transition:[^}]*transform \.15s\}/);
+  expect(CSS).toMatch(/\.ok-icon-btn\{[^}]*transition:[^}]*transform \.15s\}/);
 });

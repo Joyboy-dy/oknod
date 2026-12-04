@@ -164,7 +164,7 @@ shadcn v4 variables hold full colors (`oklch(…)`) and are used as they are. sh
 
 ### Motion
 
-Widgets enter in 200 ms (`cubic-bezier(.16,1,.3,1)`) and leave in 140 ms (`cubic-bezier(.4,0,1,1)`), animating only `opacity` and `transform`: the bar rises 16 px, the card 12 px, the dialogs 8 px from a 0.98 scale over a fading backdrop; the reopen button scales in; its tooltip and the services list fade. A choice is recorded at once: only the visual removal waits for the exit, and a click or Escape during it records nothing. A dialog keeps focus until it closes; the bar and the card hand focus to the reopen button at once. With `prefers-reduced-motion: reduce`, nothing moves and widgets leave at once.
+Widgets enter in 200 ms (`cubic-bezier(.16,1,.3,1)`) and leave in 140 ms (`cubic-bezier(.4,0,1,1)`), animating only `opacity` and `transform`: the bar rises 16 px, the card 12 px, the dialogs 8 px from a 0.98 scale over a fading backdrop; the reopen button scales in when it first appears after a choice (not on later page loads); its tooltip and the services list fade. A choice is recorded at once: only the visual removal waits for the exit, and a click or Escape during it records nothing. A dialog keeps focus until it closes; the bar and the card hand focus to the reopen button at once. With `prefers-reduced-motion: reduce`, nothing moves (buttons do not shrink on press either) and widgets leave at once.
 
 Each timing is a duration and an easing; `0s` turns that move off:
 
@@ -221,12 +221,12 @@ Budget: core plus all widgets at most 20 480 B gzip (hard ceiling 25 600 B, not 
 | Bundle                                        | gzip     |
 | --------------------------------------------- | -------- |
 | `@oknod/core` alone                           | 3 842 B  |
-| core + widgets (`size.test.ts`)               | 13 323 B |
+| core + widgets (`size.test.ts`)               | 13 381 B |
 | core + UI SDK dialog + checkbox + collapsible | 71 341 B |
 
 ### Accessibility
 
-Real `<button>`, `<a href>` and `<input>` elements; targets of at least 44 px; AA contrast. Formats A and B do not take focus on load. Format C and the preferences are modal dialogs with trapped focus. `prefers-reduced-motion: reduce` turns every animation off (see [Motion](#motion)).
+Real `<button>`, `<a href>` and `<input>` elements; targets of at least 44 px; AA contrast. Formats A and B do not take focus on load. Format C and the preferences are modal dialogs with trapped focus: Tab and Shift+Tab cycle through every control, the policy link included, on every engine (Safari skips links by default), and closing the preferences returns focus to the control that opened them, or else to the reopen button. `prefers-reduced-motion: reduce` turns every animation off (see [Motion](#motion)).
 
 ## Development
 

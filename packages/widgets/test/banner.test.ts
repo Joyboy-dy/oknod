@@ -128,6 +128,38 @@ test("A and B do not take focus; C focuses its first button", () => {
   expect(document.activeElement).toBe(banner().querySelector("button"));
 });
 
+test("C: Tab and Shift+Tab move focus in DOM order and wrap, link included", () => {
+  mount(cfg, "modal");
+  const d = banner().querySelector("dialog") as HTMLDialogElement;
+  const stops = Array.from(d.querySelectorAll("button,a"));
+  const tab = (shiftKey = false) => {
+    const e = new KeyboardEvent("keydown", {
+      key: "Tab",
+      shiftKey,
+      bubbles: true,
+      cancelable: true,
+    });
+    (document.activeElement ?? d).dispatchEvent(e);
+    expect(e.defaultPrevented).toBe(true);
+    return stops.indexOf(document.activeElement as Element);
+  };
+  expect(stops.map((x) => x.localName).at(-1)).toBe("a");
+  expect(stops.map(() => tab())).toEqual([1, 2, 3, 4, 0]);
+  expect(tab(true)).toBe(4);
+  expect(tab(true)).toBe(3);
+  d.focus();
+  expect(tab(true)).toBe(4);
+});
+
+test("closing preferences gives focus back to a clicked Personnaliser (WebKit focuses no clicked button)", () => {
+  mount();
+  btn("Personnaliser").click();
+  document
+    .querySelector<HTMLButtonElement>("oknod-preferences [data-act=close]")
+    ?.click();
+  expect(document.activeElement === btn("Personnaliser")).toBe(true);
+});
+
 test("A tab order: Personnaliser, Tout refuser, Tout accepter", () => {
   mount();
   expect(
@@ -388,7 +420,7 @@ test("C exit: Escape refuses at once; Escape or a click during the exit records 
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(d.open).toBe(true);
     expect(document.activeElement).toBe(first);
-    await tick(120); // nothing finishes the animation: the timeout fallback must
+    await tick(160); // nothing finishes the animation: the timeout fallback (20 + 100 ms) must
     expect(d.open).toBe(false);
     expect(banner().children.length).toBe(0);
     expect(document.activeElement).toBe(

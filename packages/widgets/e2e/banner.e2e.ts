@@ -73,37 +73,37 @@ try {
     );
     return page;
   };
-  const same = async (
-    page: Awaited<ReturnType<typeof open>>,
-    width: boolean,
-  ) => {
-    const [a, b] = await page.$$eval(
-      "oknod-banner .ok-actions button",
-      (bs, width) =>
-        bs
-          .filter((x) => /refuser|accepter/.test(x.textContent ?? ""))
-          .map((x) => {
-            const c = getComputedStyle(x);
-            const r = x.getBoundingClientRect();
-            return [
+  // Firefox lays out sub-pixel widths that differ by ~0.00002px: widths get a tolerance.
+  const near = (x: number, y: number, what: string) =>
+    assert.ok(Math.abs(x - y) <= 0.5, `${what}: ${x} vs ${y}`);
+  const same = async (page: Awaited<ReturnType<typeof open>>) => {
+    const [a, b] = await page.$$eval("oknod-banner .ok-actions button", (bs) =>
+      bs
+        .filter((x) => /refuser|accepter/.test(x.textContent ?? ""))
+        .map((x) => {
+          const c = getComputedStyle(x);
+          const r = x.getBoundingClientRect();
+          return {
+            look: [
               c.backgroundColor,
               c.color,
               c.fontSize,
               c.fontWeight,
-              width ? r.width : 0,
               r.height,
-            ].join("|");
-          }),
-      width,
+            ].join("|"),
+            width: r.width,
+          };
+        }),
     );
-    assert.equal(a, b);
-    assert.ok(a);
-    return a;
+    assert.ok(a && b && a.look);
+    assert.equal(a.look, b.look);
+    near(a.width, b.width, "refuse and accept widths");
+    return `${a.look}|${a.width}`;
   };
 
   // Format A: equal refuse/accept
   let page = await open("banner");
-  console.log("A", await same(page, true));
+  console.log("A", await same(page));
   await page.setViewportSize({ width: 375, height: 700 });
   const pos = await page.$$eval("oknod-banner .ok-actions button", (bs) =>
     bs.map((b) => b.getBoundingClientRect()),
@@ -112,11 +112,11 @@ try {
   assert.ok(cu && re && ac);
   assert.ok(cu.top >= re.bottom, "A mobile: Personnaliser sits below");
   assert.ok(cu.width > re.width * 1.8, "A mobile: Personnaliser full width");
-  assert.equal(re.width, ac.width);
+  near(re.width, ac.width, "A mobile: refuse and accept widths");
   await page.close();
 
   page = await open("corner");
-  console.log("B", await same(page, true));
+  console.log("B", await same(page));
   const [rb, , ob] = await page.$$eval(
     "oknod-banner .ok-actions button",
     (bs) => bs.map((b) => b.getBoundingClientRect()),
@@ -126,19 +126,20 @@ try {
 
   // Format C: equal buttons, focus trapped, Escape refuses
   page = await open("modal");
-  console.log("C", await same(page, true));
+  console.log("C", await same(page));
   assert.equal(
     await page.evaluate(() => !!document.querySelector("dialog[open]")),
     true,
   );
-  for (let i = 0; i < 8; i++) {
-    await page.keyboard.press("Tab");
-    assert.equal(
-      await page.evaluate(() => !!document.activeElement?.closest("dialog")),
-      true,
-      `focus escaped the dialog on Tab ${i + 1}`,
-    );
-  }
+  for (const key of ["Tab", "Shift+Tab"])
+    for (let i = 0; i < 8; i++) {
+      await page.keyboard.press(key);
+      assert.equal(
+        await page.evaluate(() => !!document.activeElement?.closest("dialog")),
+        true,
+        `focus escaped the dialog on ${key} ${i + 1}`,
+      );
+    }
   await page.keyboard.press("Escape");
   assert.equal(
     await page.evaluate(() => document.cookie.includes("oknod=")),

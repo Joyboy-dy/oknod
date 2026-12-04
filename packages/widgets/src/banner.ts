@@ -37,12 +37,15 @@ class OknodBanner extends Base {
     super();
     this.addEventListener("click", (e) => {
       const o = this.#o;
-      const act = (e.target as Element)
-        .closest?.("[data-act]")
-        ?.getAttribute("data-act");
+      const b = (e.target as Element).closest?.<HTMLElement>("[data-act]");
+      const act = b?.getAttribute("data-act");
       if (act === "accept") o?.acceptAll("banner");
       else if (act === "reject") o?.rejectAll("banner");
-      else if (act === "custom") o?.openPreferences();
+      else if (act === "custom") {
+        // WebKit does not focus a clicked button: focus it so preferences hand focus back here.
+        b?.focus();
+        o?.openPreferences();
+      }
     });
   }
 

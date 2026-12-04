@@ -2,6 +2,7 @@ import "./dom";
 import { afterEach, beforeEach, expect, mock, spyOn, test } from "bun:test";
 import { init, type OknodConfig } from "@oknod/core";
 import { mountWidgets } from "../src/banner.ts";
+import { refocus } from "../src/dom.ts";
 import { CSS } from "../src/styles.ts";
 import { resetOknod } from "./reset.ts";
 
@@ -61,11 +62,31 @@ test("appears right after the first choice, with aria-label and a described tool
   expect(button().getAttribute("aria-describedby")).toBe(tip.id);
 });
 
-test("visible at once for a returning visitor", () => {
+test("visible at once for a returning visitor, without the enter animation", () => {
   init(cfg).acceptAll("banner");
   resetOknod();
   mount();
   expect(button()).not.toBeNull();
+  expect(trig().firstElementChild?.classList.contains("ok-in")).toBe(false);
+});
+
+test("animates in only when it appears after a choice", () => {
+  mount().rejectAll("banner");
+  expect(trig().firstElementChild?.classList.contains("ok-in")).toBe(true);
+  expect(CSS).toMatch(
+    /\.ok-root\.ok-trigger-box\.ok-in\{animation:oknod-in var\(--ok-enter\)\}/,
+  );
+  expect(CSS).not.toMatch(/\.ok-trigger-box\{[^}]*animation/);
+});
+
+test("refocus skips an opener that is leaving and focuses the trigger", () => {
+  mount().rejectAll("banner");
+  const leaving = document.createElement("div");
+  leaving.className = "ok-out";
+  leaving.innerHTML = "<button>x</button>";
+  document.body.appendChild(leaving);
+  refocus(leaving.querySelector("button"));
+  expect(document.activeElement === button()).toBe(true);
 });
 
 test("click opens preferences", () => {

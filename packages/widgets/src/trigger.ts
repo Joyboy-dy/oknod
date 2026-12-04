@@ -32,7 +32,8 @@ class OknodTrigger extends Base {
     const o = live(bound);
     if (!o || this.#off || !claim(this)) return;
     this.#o = o;
-    this.#off = o.on("change", () => this.#render());
+    // Animated only when it appears after a choice, not on every load for a returning visitor.
+    this.#off = o.on("change", () => this.#render(" ok-in"));
     this.#render();
   }
 
@@ -48,13 +49,13 @@ class OknodTrigger extends Base {
   }
 
   // Rendered once: a later change keeps the same button so the preferences dialog can hand focus back to it.
-  #render() {
+  #render(cls = "") {
     const o = this.#o;
     if (o?.status() !== "decided" || this.firstElementChild) return;
     const label = esc(t(o.config, "manage"));
     const id = `ok-tr${++uid}`;
     const right = this.getAttribute("position") === "bottom-right";
-    this.innerHTML = `<div class="ok-root ok-trigger-box${right ? " ok-trigger-box--right" : ""}"><button type="button" class="ok-icon-btn ok-trigger" aria-label="${label}" aria-describedby="${id}">${ICONS.cookie}</button><span role="tooltip" class="ok-tip" id="${id}">${label}</span></div>`;
+    this.innerHTML = `<div class="ok-root ok-trigger-box${right ? " ok-trigger-box--right" : ""}${cls}"><button type="button" class="ok-icon-btn ok-trigger" aria-label="${label}" aria-describedby="${id}">${ICONS.cookie}</button><span role="tooltip" class="ok-tip" id="${id}">${label}</span></div>`;
     applyTheme(this.querySelector(".ok-root") as HTMLElement, resolveTheme());
   }
 }

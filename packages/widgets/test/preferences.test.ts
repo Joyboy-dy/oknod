@@ -325,7 +325,9 @@ test("after a save the focus goes to the trigger when the opener is gone", () =>
 test("exit: a double click or Escape during the exit records one proof; closes after, focus back to the opener", async () => {
   const x = holdExit(1e4);
   try {
-    const o = mount();
+    // With the trigger: a second close would send focus there instead of the opener.
+    const o = init(cfg);
+    mountWidgets(o);
     const opener = document.createElement("button");
     document.body.appendChild(opener);
     opener.focus();
@@ -341,7 +343,8 @@ test("exit: a double click or Escape during the exit records one proof; closes a
     x.finish();
     await new Promise((r) => setTimeout(r, 0));
     expect(d.open).toBe(false);
-    expect(document.activeElement).toBe(opener);
+    // A boolean: a failing toBe on two elements hangs while printing the diff.
+    expect(document.activeElement === opener).toBe(true);
   } finally {
     x.restore();
   }

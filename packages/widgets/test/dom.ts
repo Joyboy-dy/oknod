@@ -9,7 +9,7 @@ if (!("document" in globalThis))
     },
   });
 
-/** Makes every `.ok-out` exit report a running CSS animation; `finish()` ends it, else the timeout fallback (endTime + 50 ms) does. */
+/** Makes every `.ok-out` exit report a running CSS animation; `finish()` ends it, else the timeout fallback (endTime + 100 ms) does. */
 export function holdExit(endTime = 20) {
   const proto = Element.prototype as unknown as { getAnimations: unknown };
   const real = proto.getAnimations;

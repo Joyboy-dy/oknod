@@ -52,11 +52,12 @@ export function leave(el: Element | null, done: () => void): void {
     return;
   }
   // A finish that never comes (cancelled, throttled tab) must not keep the widget on screen.
+  // The margin covers the frames before the animation starts, so a dropped one cannot cut the exit.
   setTimeout(
     end,
     Math.max(
       ...a.map((x) => Number(x.effect?.getComputedTiming().endTime) || 0),
-    ) + 50,
+    ) + 100,
   );
   Promise.all(a.map((x) => x.finished)).then(end, end);
 }
@@ -88,16 +89,17 @@ export function openModal(
     d.setAttribute("aria-modal", "true");
     d.show();
   }
-  // Chromium lets Tab leave a native modal dialog for the browser UI: wrap focus ourselves.
+  // Engines let Tab leave a native modal for the browser UI, and WebKit skips links, so its
+  // last stop is not ours to know: every Tab moves focus itself, in DOM order, wrapping.
   d.addEventListener("keydown", (e) => {
     if (e.key === "Escape" && !native) return onEscape(e);
     if (e.key !== "Tab") return;
+    e.preventDefault();
     const f = Array.from(d.querySelectorAll<HTMLElement>(FOCUSABLE));
-    const edge = f[e.shiftKey ? 0 : f.length - 1];
-    if (document.activeElement === edge || document.activeElement === d) {
-      e.preventDefault();
-      f[e.shiftKey ? f.length - 1 : 0]?.focus();
-    }
+    const n = f.length;
+    let i = f.indexOf(document.activeElement as HTMLElement);
+    if (i < 0) i = e.shiftKey ? 0 : -1; // from the dialog itself: first or last
+    f[(i + (e.shiftKey ? n - 1 : 1)) % n]?.focus();
   });
 }
 

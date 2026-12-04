@@ -70,7 +70,9 @@ try {
     0,
     "no trigger before a choice",
   );
-  await page.click("oknod-banner [data-act=reject]");
+  // A keyboard user: WebKit does not focus a clicked button, and a mouse user's focus is left alone.
+  await page.focus("oknod-banner [data-act=reject]");
+  await page.keyboard.press("Enter");
   const trigger = page.locator("oknod-trigger button");
   await trigger.waitFor({ timeout: 3000 });
   // Measure once the enter animation (fade + scale) is over.
@@ -82,7 +84,15 @@ try {
   const box = await trigger.boundingBox();
   assert.ok(box && box.width >= 44 && box.height >= 44, "44px target");
   assert.ok(box.x > 500, "bottom-right position");
+  assert.equal(
+    await page.evaluate(() =>
+      document.activeElement?.matches("button.ok-trigger"),
+    ),
+    true,
+    "focus moves to the trigger once the banner is gone",
+  );
 
+  await page.mouse.click(5, 5); // a mouse user now, focus off the trigger
   await trigger.hover();
   assert.equal(
     await page.locator("oknod-trigger [role=tooltip]").isVisible(),
@@ -94,14 +104,6 @@ try {
   await page
     .locator("oknod-trigger [role=tooltip]")
     .waitFor({ state: "hidden", timeout: 3000 });
-  assert.equal(
-    await page.evaluate(() =>
-      document.activeElement?.matches("button.ok-trigger"),
-    ),
-    true,
-    "focus moves to the trigger once the banner is gone",
-  );
-  await page.mouse.click(5, 5); // new keyboard starting point, focus off the trigger
   await page.keyboard.press("Tab");
   assert.equal(
     await page.evaluate(() =>
