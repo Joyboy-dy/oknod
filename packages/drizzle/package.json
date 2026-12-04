@@ -32,19 +32,23 @@
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
-      "import": "./dist/index.js"
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
     },
     "./pg": {
       "types": "./dist/pg.d.ts",
-      "import": "./dist/pg.js"
+      "import": "./dist/pg.js",
+      "default": "./dist/pg.js"
     },
     "./mysql": {
       "types": "./dist/mysql.d.ts",
-      "import": "./dist/mysql.js"
+      "import": "./dist/mysql.js",
+      "default": "./dist/mysql.js"
     },
     "./sqlite": {
       "types": "./dist/sqlite.d.ts",
-      "import": "./dist/sqlite.js"
+      "import": "./dist/sqlite.js",
+      "default": "./dist/sqlite.js"
     }
   },
   "files": [
