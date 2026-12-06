@@ -26,6 +26,8 @@ export interface OknodWidget {
 export interface OknodConfig {
   endpoint?: string;
   locale?: "fr" | "en";
+  /** "informal" addresses French readers with "tu"; no effect in English. */
+  tone?: "formal" | "informal";
   privacyPolicyUrl?: string;
   cookiePolicyVersion: string;
   consentMaxAgeDays?: number;
@@ -39,6 +41,7 @@ export interface OknodConfig {
 export interface NormalizedConfig {
   endpoint?: string;
   locale: "fr" | "en";
+  tone: "formal" | "informal";
   privacyPolicyUrl?: string;
   cookiePolicyVersion: string;
   consentMaxAgeDays: number;
@@ -60,6 +63,10 @@ const fail = (m: string): never => {
   throw new OknodConfigError(`[oknod] ${m}`);
 };
 
+/** True when the config declares a category other than "necessary", so there is a choice to ask for. */
+export const hasOptional = (config: Pick<OknodConfig, "categories">): boolean =>
+  Object.keys(config.categories).some((k) => k !== "necessary");
+
 export function normalizeConfig(input: OknodConfig): NormalizedConfig {
   const v = input.cookiePolicyVersion;
   if (typeof v !== "string" || !v)
@@ -78,6 +85,14 @@ export function normalizeConfig(input: OknodConfig): NormalizedConfig {
   )
     fail(
       'locale is not "fr" or "en": set "fr" or "en", and replace any string through texts.',
+    );
+  if (
+    input.tone !== undefined &&
+    input.tone !== "formal" &&
+    input.tone !== "informal"
+  )
+    fail(
+      'tone is not "formal" or "informal": set "informal" to address French readers with "tu", or remove it to use the default ("formal").',
     );
   if (
     input.widget &&
@@ -114,6 +129,7 @@ export function normalizeConfig(input: OknodConfig): NormalizedConfig {
     ...input,
     ...(input.endpoint && { endpoint: input.endpoint.replace(/\/+$/, "") }),
     locale: input.locale ?? "fr",
+    tone: input.tone ?? "formal",
     cookiePolicyVersion: v,
     consentMaxAgeDays: age,
     categories,

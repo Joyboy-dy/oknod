@@ -318,17 +318,38 @@ test("retention text follows consentMaxAgeDays (banner A and modal C)", () => {
   expect(banner().textContent).toContain("Choice kept for 1 month.");
 });
 
-test("modal: singular and zero categories", () => {
+test("modal: singular category", () => {
   mount({ ...cfg, categories: { analytics: {} } }, "modal");
   expect(banner().textContent).toContain("pour 1 usage.");
-  resetOknod();
-  document.body.innerHTML = "";
-  mount({ ...cfg, categories: {} }, "modal");
-  expect(banner().textContent).toContain(
-    "n'utilise que des cookies nécessaires",
+});
+
+test("no optional category: no banner, no trigger, necessary-only preferences, nothing recorded", () => {
+  const o = init({ ...cfg, categories: { necessary: {} } });
+  mountWidgets(o, { variant: "modal" });
+  expect(banner()).toBeNull();
+  expect(document.querySelector("oknod-trigger")).toBeNull();
+  // Elements placed by hand stay empty too.
+  for (const tag of ["oknod-banner", "oknod-trigger"])
+    document.body.appendChild(document.createElement(tag));
+  expect(banner().children.length).toBe(0);
+  expect(document.querySelector("oknod-trigger")?.children.length).toBe(0);
+  const prefs = document.querySelector("oknod-preferences") as HTMLElement;
+  o.openPreferences();
+  const buttons = Array.from(prefs.querySelectorAll("button"));
+  expect(buttons.map((b) => [b.textContent, b.className])).toEqual([
+    ["Fermer sans enregistrer", "ok-btn ok-btn--primary ok-save"],
+  ]);
+  expect(document.activeElement).toBe(buttons[0] as Element);
+  expect(prefs.textContent).toContain(
+    "Ce site n'utilise que des cookies nécessaires à son fonctionnement",
   );
-  expect(banner().textContent).not.toContain("0 usages");
-  expect(banner().querySelector(".ok-cats")).toBeNull();
+  expect(prefs.querySelector("input")).toBeNull();
+  expect(prefs.textContent).toContain("Toujours actifs");
+  buttons[0]?.click();
+  expect(prefs.querySelector("dialog[open]")).toBeNull();
+  expect(fetchMock).not.toHaveBeenCalled();
+  expect(document.cookie).not.toContain("oknod");
+  expect(o.status()).toBe("unknown");
 });
 
 test("a second banner or trigger renders nothing and warns once", () => {

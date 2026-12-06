@@ -9,6 +9,7 @@
     "$schema": { "type": "string" },
     "endpoint": { "type": "string" },
     "locale": { "enum": ["fr", "en"] },
+    "tone": { "enum": ["formal", "informal"], "default": "formal" },
     "privacyPolicyUrl": { "type": "string" },
     "cookiePolicyVersion": { "type": "string", "minLength": 1 },
     "consentMaxAgeDays": {

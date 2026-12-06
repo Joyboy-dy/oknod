@@ -37,7 +37,13 @@ export type TextKey =
   | "acceptDocs"
   | "and"
   | "implicitPrefix"
-  | "optional";
+  | "optional"
+  | "onlyNecessary"
+  | "acceptRequired"
+  | "gateTitle"
+  | "gateBody"
+  | "gateAccept"
+  | "signOut";
 
 export const TEXTS: Record<"fr" | "en", Record<TextKey, string>> = {
   fr: {
@@ -84,6 +90,14 @@ export const TEXTS: Record<"fr" | "en", Record<TextKey, string>> = {
     and: "et",
     implicitPrefix: "En continuant, vous acceptez nos {docs}.",
     optional: "(facultatif)",
+    onlyNecessary:
+      "Ce site n'utilise que des cookies nécessaires à son fonctionnement : vous n'avez rien à choisir.",
+    acceptRequired: "Cochez la case pour continuer.",
+    gateTitle: "Avant de continuer",
+    gateBody:
+      "Pour continuer à utiliser l'application, vous devez accepter les documents ci-dessous.",
+    gateAccept: "Accepter",
+    signOut: "Se déconnecter",
   },
   en: {
     title: "Your cookie choices",
@@ -127,7 +141,68 @@ export const TEXTS: Record<"fr" | "en", Record<TextKey, string>> = {
     and: "and",
     implicitPrefix: "By continuing, you accept our {docs}.",
     optional: "(optional)",
+    onlyNecessary:
+      "This site only uses cookies it needs to work: there is nothing for you to choose.",
+    acceptRequired: "Check the box to continue.",
+    gateTitle: "Before you continue",
+    gateBody: "To keep using the app, you need to accept the documents below.",
+    gateAccept: "Accept",
+    signOut: "Sign out",
   },
+};
+
+/** French addressing the reader with "tu", used when config.tone is "informal". */
+export const TEXTS_FR_INFORMAL: Record<TextKey, string> = {
+  title: "Tes choix sur les cookies",
+  body: "Nous utilisons des cookies pour mesurer l'audience et améliorer le site. Tu peux tout accepter, tout refuser ou choisir par catégorie. Ton choix est gardé {months}.",
+  bodyShort:
+    "Nous utilisons des cookies pour mesurer l'audience. Rien n'est déposé tant que tu n'as pas choisi.",
+  policyLink: "Politique de confidentialité",
+  learnMore: "En savoir plus",
+  customize: "Personnaliser",
+  customizeLong: "Personnaliser mes choix",
+  rejectAll: "Tout refuser",
+  acceptAll: "Tout accepter",
+  continueWithout: "Continuer sans accepter",
+  modalTitle: "Avant de continuer",
+  modalBody:
+    "Ce site utilise des cookies pour {count} usages. Aucun n'est activé sans ton accord, et tu peux changer d'avis à tout moment depuis le pied de page.",
+  modalBodyOne:
+    "Ce site utilise des cookies pour 1 usage. Aucun n'est activé sans ton accord, et tu peux changer d'avis à tout moment depuis le pied de page.",
+  modalBodyNone: "Ce site n'utilise que des cookies nécessaires.",
+  chooseByCategory: "Choisir par catégorie",
+  keptFor: "Choix gardé {months}.",
+  prefsTitle: "Préférences de cookies",
+  close: "Fermer sans enregistrer",
+  alwaysOn: "Toujours actifs",
+  save: "Enregistrer mes choix",
+  showServices: "Voir",
+  hideServices: "Masquer",
+  service: "le service",
+  services: "les {count} services",
+  manage: "Gérer les cookies",
+  catNecessary: "Nécessaires",
+  catNecessaryDesc:
+    "Font marcher le site : session, sécurité, mémorisation de ce choix.",
+  catAnalytics: "Statistiques",
+  catAnalyticsDesc:
+    "Nous aident à comprendre comment le site est utilisé, de façon agrégée.",
+  catMarketing: "Marketing",
+  catMarketingDesc: "Mesurent nos campagnes et personnalisent les publicités.",
+  catPreferences: "Préférences",
+  catPreferencesDesc: "Retiennent tes réglages, comme la langue.",
+  acceptDocs: "J'accepte les {docs}.",
+  and: "et",
+  implicitPrefix: "En continuant, tu acceptes nos {docs}.",
+  optional: "(facultatif)",
+  onlyNecessary:
+    "Ce site n'utilise que des cookies nécessaires à son fonctionnement : tu n'as rien à choisir.",
+  acceptRequired: "Coche la case pour continuer.",
+  gateTitle: "Avant de continuer",
+  gateBody:
+    "Pour continuer à utiliser l'application, tu dois accepter les documents ci-dessous.",
+  gateAccept: "Accepter",
+  signOut: "Se déconnecter",
 };
 
 export function t(
@@ -135,7 +210,11 @@ export function t(
   key: TextKey,
   vars: Record<string, string> = {},
 ): string {
-  const s = config.texts[key] ?? TEXTS[config.locale][key];
+  const table =
+    config.locale === "fr" && config.tone === "informal"
+      ? TEXTS_FR_INFORMAL
+      : TEXTS[config.locale];
+  const s = config.texts[key] ?? table[key];
   return s.replace(/\{(\w+)\}/g, (m, n: string) =>
     Object.hasOwn(vars, n) ? (vars[n] as string) : m,
   );

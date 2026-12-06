@@ -1,4 +1,4 @@
-import type { Oknod } from "@oknod/core";
+import { hasOptional, type Oknod } from "@oknod/core";
 import { claim, esc, leave, live, openModal, refocus, release } from "./dom.ts";
 import { ICONS } from "./icons.ts";
 import { categoryText, type TextKey, t } from "./texts.ts";
@@ -100,10 +100,12 @@ class OknodPreferences extends Base {
       .join("");
     const btn = (act: string, cls: string, key: TextKey) =>
       `<button type="button" class="ok-btn ${cls}" data-act="${act}">${x(key)}</button>`;
+    // Necessary cookies only: nothing to choose, so a single close button and nothing recorded.
+    const opt = hasOptional(c);
     this.innerHTML = `<dialog class="ok-root ok-dialog ok-dialog--p" aria-labelledby="${id}">
-<div class="ok-prefs-head"><h2 id="${id}">${x("prefsTitle")}</h2><button type="button" class="ok-icon-btn" data-act="close" aria-label="${x("close")}">${ICONS.close}</button></div>
-<div class="ok-prefs-body">${rows}</div>
-<div class="ok-prefs-foot">${btn("reject", "ok-btn--outline", "rejectAll")}${btn("accept", "ok-btn--outline", "acceptAll")}${btn("save", "ok-btn--primary ok-save", "save")}</div></dialog>`;
+<div class="ok-prefs-head"><h2 id="${id}">${x("prefsTitle")}</h2>${opt ? `<button type="button" class="ok-icon-btn" data-act="close" aria-label="${x("close")}">${ICONS.close}</button>` : ""}</div>
+<div class="ok-prefs-body">${opt ? "" : `<p>${x("onlyNecessary")}</p>`}${rows}</div>
+<div class="ok-prefs-foot">${opt ? `${btn("reject", "ok-btn--outline", "rejectAll")}${btn("accept", "ok-btn--outline", "acceptAll")}${btn("save", "ok-btn--primary ok-save", "save")}` : btn("close", "ok-btn--primary ok-save", "close")}</div></dialog>`;
     const d = this.firstElementChild as HTMLDialogElement;
     applyTheme(d, resolveTheme());
     const a = document.activeElement as HTMLElement | null;

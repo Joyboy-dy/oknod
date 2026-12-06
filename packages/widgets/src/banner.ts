@@ -1,4 +1,4 @@
-import type { NormalizedConfig, Oknod } from "@oknod/core";
+import { hasOptional, type NormalizedConfig, type Oknod } from "@oknod/core";
 import {
   claim,
   esc,
@@ -51,7 +51,14 @@ class OknodBanner extends Base {
 
   connectedCallback() {
     const o = live(bound);
-    if (o?.status() !== "unknown" || this.#off || !claim(this)) return;
+    // No optional category: there is no consent to ask for.
+    if (
+      o?.status() !== "unknown" ||
+      !hasOptional(o.config) ||
+      this.#off ||
+      !claim(this)
+    )
+      return;
     this.#o = o;
     const c = o.config;
     const url = safeUrl(c.privacyPolicyUrl);
@@ -79,17 +86,13 @@ class OknodBanner extends Base {
       const cats = Object.keys(c.categories).filter((k) => k !== "necessary");
       html = `<dialog class="ok-root ok-dialog ok-dialog--c" aria-labelledby="${id}">
 <div class="ok-head"><h2 id="${id}">${x("modalTitle")}</h2><button type="button" class="ok-btn ok-btn--link" data-act="reject">${x("continueWithout")}</button></div>
-<p>${x(cats.length ? (cats.length === 1 ? "modalBodyOne" : "modalBody") : "modalBodyNone", { count: String(cats.length) })}</p>
-${
-  cats.length
-    ? `<ul class="ok-cats">${cats
+<p>${x(cats.length === 1 ? "modalBodyOne" : "modalBody", { count: String(cats.length) })}</p>
+<ul class="ok-cats">${cats
         .map((k) => {
           const { name, desc } = categoryText(c, k);
           return `<li class="ok-row">${ICONS[Object.hasOwn(CAT_ICON, k) ? (CAT_ICON[k] as keyof typeof ICONS) : "cookie"]}<div><div class="ok-cat-name">${esc(name)}</div><p>${esc(desc)}</p></div></li>`;
         })
-        .join("")}</ul>`
-    : ""
-}
+        .join("")}</ul>
 <div class="ok-actions ok-actions--2">${refuse}${accept}${custom("chooseByCategory")}</div>
 <p class="ok-foot">${x("keptFor")} ${link}</p></dialog>`;
     } else if (variant === "corner") {
@@ -186,10 +189,11 @@ export function mountWidgets(
       for (const k in attrs) el.setAttribute(k, attrs[k] as string);
       document.body.appendChild(el);
     };
-    if (oknod.status() === "unknown")
+    const opt = hasOptional(oknod.config);
+    if (opt && oknod.status() === "unknown")
       add("oknod-banner", { variant, position });
     add("oknod-preferences");
-    if (opts.trigger !== false)
+    if (opt && opts.trigger !== false)
       add("oknod-trigger", {
         position: position === "bottom-right" ? "bottom-right" : "bottom-left",
       });

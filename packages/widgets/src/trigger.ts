@@ -1,4 +1,4 @@
-import type { Oknod } from "@oknod/core";
+import { hasOptional, type Oknod } from "@oknod/core";
 import { claim, esc, live, release } from "./dom.ts";
 import { ICONS } from "./icons.ts";
 import { t } from "./texts.ts";
@@ -51,7 +51,12 @@ class OknodTrigger extends Base {
   // Rendered once: a later change keeps the same button so the preferences dialog can hand focus back to it.
   #render(cls = "") {
     const o = this.#o;
-    if (o?.status() !== "decided" || this.firstElementChild) return;
+    if (
+      o?.status() !== "decided" ||
+      !hasOptional(o.config) ||
+      this.firstElementChild
+    )
+      return;
     const label = esc(t(o.config, "manage"));
     const id = `ok-tr${++uid}`;
     const right = this.getAttribute("position") === "bottom-right";

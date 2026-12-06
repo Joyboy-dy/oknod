@@ -1,5 +1,9 @@
 import { expect, test } from "bun:test";
-import { normalizeConfig, OknodConfigError } from "../src/index.ts";
+import {
+  hasOptional,
+  normalizeConfig,
+  OknodConfigError,
+} from "../src/index.ts";
 
 const base = { cookiePolicyVersion: "1", categories: { analytics: {} } };
 
@@ -11,6 +15,16 @@ test("defaults and necessary category", () => {
   expect(c.locale).toBe("fr");
   expect(c.services).toEqual([]);
   expect(c.reloadOnWithdraw).toBe(false);
+  expect(c.tone).toBe("formal");
+  expect(normalizeConfig({ ...base, tone: "informal" }).tone).toBe("informal");
+});
+
+test("hasOptional: only a category other than necessary counts", () => {
+  expect(hasOptional({ categories: {} })).toBe(false);
+  expect(hasOptional({ categories: { necessary: {} } })).toBe(false);
+  expect(hasOptional(normalizeConfig({ ...base, categories: {} }))).toBe(false);
+  expect(hasOptional(base)).toBe(true);
+  expect(hasOptional(normalizeConfig(base))).toBe(true);
 });
 
 test("necessary is forced required", () => {
@@ -38,6 +52,7 @@ test("invalid configs throw OknodConfigError", () => {
   bad({ documents: { cgu: {} } });
   bad({ documents: { cgu: { version: "1", type: "x" } } });
   bad({ locale: "de" });
+  bad({ tone: "casual" });
   bad({ widget: { variant: "x" } });
 });
 
@@ -49,6 +64,7 @@ test("schema.json requires cookiePolicyVersion and categories", async () => {
     expect.arrayContaining(["cookiePolicyVersion", "categories"]),
   );
   expect(s.properties.consentMaxAgeDays.maximum).toBe(395);
+  expect(s.properties.tone.enum).toEqual(["formal", "informal"]);
 });
 
 test("__proto__ document key stays an own key", () => {
