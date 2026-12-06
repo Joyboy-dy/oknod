@@ -10,6 +10,7 @@ import {
   mountWidgets,
   type PolicyDoc,
   policyDocs,
+  t,
 } from "@oknod/widgets";
 import {
   createContext,
@@ -37,6 +38,7 @@ type WidgetOptions = {
 interface Ctx {
   oknod: Oknod | null;
   server: Consent;
+  config: NormalizedConfig;
 }
 
 type El<P> = DetailedHTMLProps<HTMLAttributes<HTMLElement>, HTMLElement> & P;
@@ -75,8 +77,12 @@ export function OknodProvider(props: {
   const first = useRef(props);
   const started = useRef(false);
   const [oknod, setOknod] = useState<Oknod | null>(null);
-  const [server] = useState(() => serverSnapshot(normalizeConfig(config)));
-  const value = useMemo(() => ({ oknod, server }), [oknod, server]);
+  const [norm] = useState(() => normalizeConfig(config));
+  const [server] = useState(() => serverSnapshot(norm));
+  const value = useMemo(
+    () => ({ oknod, server, config: norm }),
+    [oknod, server, norm],
+  );
 
   useEffect(() => {
     // StrictMode re-runs effects: start once, init() itself is idempotent.
@@ -180,9 +186,18 @@ export function PolicyAcceptance(props: {
   ) : null;
 }
 
+/** Localized label parts: `before` + the document links joined with `and` + `after`; `error` for an unchecked required box. */
+export interface PolicyText {
+  before: string;
+  and: string;
+  after: string;
+  error: string;
+}
+
 /**
  * Headless acceptance for your own checkbox, with the same rules as `<PolicyAcceptance>`.
  * Send `token` with the form (it is "" while unchecked); `validate()` sets `invalid` when a required box is unchecked.
+ * `text` holds the label and error in the config locale, tone and texts.
  */
 export function usePolicyAcceptance(opts: {
   documents: string[];
@@ -193,19 +208,47 @@ export function usePolicyAcceptance(opts: {
   setChecked: (checked: boolean) => void;
   token: string;
   docs: PolicyDoc[];
+  text: PolicyText;
   invalid: boolean;
   validate: () => boolean;
 } {
-  const oknod = useOknod();
+  const ctx = useContext(OknodContext);
+  // The provider's config before init and on the server, so the label renders there too.
+  const c = ctx?.oknod?.config ?? ctx?.config;
   const [checked, setRaw] = useState(false);
   const [invalid, setInvalid] = useState(false);
   const key = opts.documents.join(",");
   const implicit = opts.mode === "implicit";
   const optional = !!opts.optional;
   const r = useMemo(
-    () => oknod && policyDocs(oknod.config, key.split(","), implicit, optional),
-    [oknod, key, implicit, optional],
+    () =>
+      c &&
+      policyDocs(
+        c,
+        key.split(","),
+        implicit,
+        optional,
+        "documents in usePolicyAcceptance()",
+      ),
+    [c, key, implicit, optional],
   );
+  const text = useMemo((): PolicyText => {
+    if (!c) return { before: "", and: "", after: "", error: "" };
+    const [before = "", after = ""] = t(
+      c,
+      implicit ? "implicitPrefix" : "acceptDocs",
+      { docs: "\u0001" },
+    ).split("\u0001");
+    return {
+      before,
+      and: t(c, "and"),
+      // "(optional)" before the final punctuation, like <PolicyAcceptance optional>.
+      after: optional
+        ? after.replace(/[.!?…]?$/, (end) => ` ${t(c, "optional")}${end}`)
+        : after,
+      error: t(c, "acceptRequired"),
+    };
+  }, [c, implicit, optional]);
   useEffect(() => {
     if (typeof r === "string") console.error(`[oknod] ${r}`);
   }, [r]);
@@ -219,6 +262,7 @@ export function usePolicyAcceptance(opts: {
     }, []),
     token: ok && (implicit || checked) ? ok.token : "",
     docs: ok?.docs ?? NO_DOCS,
+    text,
     invalid,
     validate: () => {
       setInvalid(!valid);

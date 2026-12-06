@@ -12,7 +12,9 @@ const emit = (el: Element, type: string) =>
 
 /** Asks a signed-in user to accept the documents of `require` they have no valid proof for. Cannot be dismissed. */
 class OknodGate extends Base {
+  static observedAttributes = ["require"];
   #run = 0;
+  #on = false;
   #token = "";
   #done = false;
 
@@ -33,12 +35,23 @@ class OknodGate extends Base {
   }
 
   connectedCallback() {
+    this.#on = true;
     void this.#check();
   }
 
   disconnectedCallback() {
+    this.#on = false;
     this.#run++; // a pending answer arriving after removal opens nothing
     release(this);
+  }
+
+  // Skipped before connectedCallback (upgrade, createElement then setAttribute): it checks once.
+  attributeChangedCallback(_n: string, old: string | null, now: string | null) {
+    if (!this.#on || old === now) return;
+    this.#run++;
+    this.#done = false;
+    this.replaceChildren();
+    void this.#check();
   }
 
   async #check() {
@@ -49,17 +62,18 @@ class OknodGate extends Base {
       .split(",")
       .map((s) => s.trim())
       .filter(Boolean);
-    const fail = (m: string) => console.error(`[oknod] ${m}`);
-    if (!ids.length)
-      return fail(
-        'require is empty on <oknod-acceptance-gate>: list document ids declared in config.documents, e.g. require="terms,privacy".',
-      );
+    // A misconfigured gate frees its slot, so it does not block a correct one.
+    const fail = (m: string) => {
+      release(this);
+      console.error(`[oknod] ${m}`);
+    };
     const m = ids.find((id) => c.documents[id]?.type === "marketing");
     if (m)
       return fail(
         `${m} is a marketing document and cannot be required by <oknod-acceptance-gate>: remove it from require and offer it with <oknod-policy-acceptance optional>.`,
       );
-    const v = policyDocs(c, ids, false, false);
+    const src = "require on <oknod-acceptance-gate>";
+    const v = policyDocs(c, ids, false, false, src);
     if (typeof v === "string") return fail(v);
     if (!c.endpoint)
       return fail(
@@ -67,20 +81,27 @@ class OknodGate extends Base {
       );
     const run = ++this.#run;
     let pending: { documentId: string }[] = [];
+    const url = `${c.endpoint}/pending?require=${encodeURIComponent(ids.join(","))}`;
+    let why = "";
     try {
-      const r = await fetch(
-        `${c.endpoint}/pending?require=${encodeURIComponent(ids.join(","))}`,
-        { credentials: "include" },
-      );
+      const r = await fetch(url, { credentials: "include" });
       // 401: nobody is signed in, nothing to ask.
       if (r.ok) pending = (await r.json()).pending ?? [];
-    } catch {}
+      else if (r.status !== 401) why = `HTTP ${r.status}`;
+    } catch (e) {
+      why = String(e);
+    }
     if (run !== this.#run) return;
+    if (why)
+      console.warn(
+        `[oknod] <oknod-acceptance-gate> could not read ${url} (${why}): it stays closed. Enforce acceptance on the server with pendingAcceptance().`,
+      );
     const r = policyDocs(
       c,
       pending.map((p) => p.documentId).filter((id) => ids.includes(id)),
       false,
       false,
+      src,
     );
     if (typeof r !== "string") this.#open(c, r.docs, r.token);
   }

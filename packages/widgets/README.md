@@ -50,7 +50,7 @@ mountWidgets(oknod);
 - `<oknod-preferences>`;
 - `<oknod-trigger>`, which only shows after a choice (pass `trigger: false` to skip it).
 
-**No tracker.** When `categories` declares nothing besides `necessary` (`hasOptional(config)` from `@oknod/core` is `false`), there is no consent to ask for: no banner, no trigger, nothing recorded. `openPreferences()` (a footer link) then shows a "necessary cookies only" notice with a single close button.
+**No tracker.** When `categories` declares nothing besides `necessary` (`hasOptional(config)` from `@oknod/core` is `false`), there is no consent to ask for: no banner, no trigger, nothing recorded. `openPreferences()` (a footer link) then shows a "necessary cookies only" notice with a single close button. For a reopen button anyway, pass `mountWidgets(oknod, { trigger: true })` or place `<oknod-trigger>` yourself: it shows at once and opens that notice.
 
 `mountWidgets` adds only the elements that are not already in the page. A second `<oknod-banner>`, `<oknod-preferences>` or `<oknod-trigger>` renders nothing and logs one `[oknod]` warning: render each once. Options: `variant` (`"banner" | "corner" | "modal"`), `position`, `trigger`. They default to `config.widget`, then to `banner` at the `bottom`.
 
@@ -153,7 +153,9 @@ For users who never accepted the current documents: OAuth sign-ups, accounts cre
 </script>
 ```
 
-It calls `GET {endpoint}/pending?require=…` with the session cookie. It shows nothing when nobody is signed in or nothing is pending. Otherwise it opens a modal dialog that Escape does not close, with links to the pending documents, a required checkbox, "Accept" (disabled until checked) and "Sign out". "Accept" posts the token to `{endpoint}/accept`, closes and fires `oknod-accepted`; a network error or a 409 keeps the dialog open with the `gateError` message. "Sign out" fires `oknod-signout` (bubbles, composed). Marketing documents cannot be required.
+It calls `GET {endpoint}/pending?require=…` with the session cookie. It shows nothing when nobody is signed in or nothing is pending. Otherwise it opens a modal dialog that Escape does not close, with links to the pending documents, a required checkbox, "Accept" (disabled until checked) and "Sign out". "Accept" posts the token to `{endpoint}/accept`, closes and fires `oknod-accepted`; a network error or a 409 keeps the dialog open with the `gateError` message. "Sign out" fires `oknod-signout` (bubbles, composed). Marketing documents cannot be required. Setting or changing `require` after insertion checks again. When `/pending` answers an error other than 401, or the request fails, it logs one `[oknod]` warning.
+
+The gate is a UI step and does not open when /pending fails. Where acceptance must be enforced, check `pendingAcceptance(user.id, …)` on the server (middleware or loader).
 
 ## Theme
 

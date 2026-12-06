@@ -388,7 +388,9 @@ test("keys and me/proofs", async () => {
   expect((await get("/me/proofs")).status).toBe(401);
   user = "u1";
   await post("/consent", consent);
-  const r = (await (await get("/me/proofs")).json()) as { proofs: unknown[] };
+  const res = await get("/me/proofs");
+  expect(res.headers.get("cache-control")).toBe("private, no-store");
+  const r = (await res.json()) as { proofs: unknown[] };
   expect(r.proofs.length).toBe(1);
 });
 
@@ -568,7 +570,7 @@ test("acceptance: marketing cannot be bundled with another document", async () =
 });
 
 test("pendingAcceptance: new user, accept, new version, withdraw", async () => {
-  const require = ["terms", "newsletter"];
+  const require = ["terms"];
   const accept = (d: [string, string][]) =>
     server.recordAcceptance({
       subjectId: "u1",
@@ -576,20 +578,22 @@ test("pendingAcceptance: new user, accept, new version, withdraw", async () => {
     });
   expect(await server.pendingAcceptance("u1", { require })).toEqual([
     { documentId: "terms", version: "3" },
-    { documentId: "newsletter", version: "1" },
   ]);
   // An anonymous proof under the same id does not count.
   await post("/consent", { ...consent, anonymousId: "u1" });
   await accept([["terms", "3"]]);
-  await accept([["newsletter", "1"]]);
   expect(await server.pendingAcceptance("u1", { require })).toEqual([]);
   expect(
     await server.pendingAcceptance("u1", { require: ["terms", "terms"] }),
   ).toEqual([]);
-  user = "u1";
-  await post("/withdraw", { documentId: "newsletter" });
+  // A withdraw counts as not accepted: the newest proof wins.
+  await storage.insert({
+    ...(await server.latest("u1", "terms")),
+    id: "w1",
+    action: "withdraw",
+  } as never);
   expect(await server.pendingAcceptance("u1", { require })).toEqual([
-    { documentId: "newsletter", version: "1" },
+    { documentId: "terms", version: "3" },
   ]);
   server = await make({
     config: {
@@ -599,8 +603,11 @@ test("pendingAcceptance: new user, accept, new version, withdraw", async () => {
   });
   expect(await server.pendingAcceptance("u1", { require })).toEqual([
     { documentId: "terms", version: "4" },
-    { documentId: "newsletter", version: "1" },
   ]);
+  // Marketing stays refusable: it cannot be required.
+  await expect(
+    server.pendingAcceptance("u1", { require: ["terms", "newsletter"] }),
+  ).rejects.toThrow(/^\[oknod\] .*"newsletter".*: /);
   await expect(
     server.pendingAcceptance("u1", { require: ["terms", "ghost"] }),
   ).rejects.toThrow(/^\[oknod\] .*"ghost".*: /);
@@ -618,13 +625,14 @@ test("pending route: 401, 400, 200", async () => {
   expect((await get("/pending")).status).toBe(400);
   expect((await get("/pending?require=")).status).toBe(400);
   expect((await post("/pending", {})).status).toBe(405);
-  const r2 = await get("/pending?require=terms,%20newsletter");
+  const rm = await get("/pending?require=terms,%20newsletter");
+  expect(rm.status).toBe(400);
+  expect(await rm.json()).toEqual({ error: "marketing_not_required" });
+  const r2 = await get("/pending?require=terms,%20terms");
   expect(r2.status).toBe(200);
+  expect(r2.headers.get("cache-control")).toBe("private, no-store");
   expect(await r2.json()).toEqual({
-    pending: [
-      { documentId: "terms", version: "3" },
-      { documentId: "newsletter", version: "1" },
-    ],
+    pending: [{ documentId: "terms", version: "3" }],
   });
   await server.recordAcceptance({
     subjectId: "u1",

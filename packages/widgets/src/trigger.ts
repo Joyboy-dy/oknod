@@ -49,12 +49,13 @@ class OknodTrigger extends Base {
   }
 
   // Rendered once: a later change keeps the same button so the preferences dialog can hand focus back to it.
+  // Without trackers there is no choice to wait for: a trigger placed on purpose shows at once.
   #render(cls = "") {
     const o = this.#o;
     if (
-      o?.status() !== "decided" ||
-      !hasOptional(o.config) ||
-      this.firstElementChild
+      !o ||
+      this.firstElementChild ||
+      (hasOptional(o.config) && o.status() !== "decided")
     )
       return;
     const label = esc(t(o.config, "manage"));

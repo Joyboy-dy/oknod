@@ -169,3 +169,17 @@ test("Escape hides the tooltip while the button keeps focus; leaving shows it ag
   expect(tip.hidden).toBe(false);
   expect(CSS).toContain(".ok-trigger:focus-visible+.ok-tip:not([hidden])");
 });
+
+test("no tracker: no trigger by default; trigger: true shows it at once and it opens the notice", () => {
+  const none = { ...cfg, categories: {}, services: [] };
+  mountWidgets(init(none));
+  expect(trig()).toBeNull();
+  document.body.innerHTML = "";
+  resetOknod();
+  const o = init(none);
+  const open = spyOn(o, "openPreferences");
+  mountWidgets(o, { trigger: true });
+  expect(o.status()).not.toBe("decided");
+  button().click();
+  expect(open).toHaveBeenCalledTimes(1);
+});

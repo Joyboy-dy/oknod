@@ -195,7 +195,8 @@ export function mountWidgets(
     if (opt && oknod.status() === "unknown")
       add("oknod-banner", { variant, position });
     add("oknod-preferences");
-    if (opt && opts.trigger !== false)
+    // Without trackers only an explicit trigger: true adds it (it then opens the "necessary only" notice).
+    if (opts.trigger ?? opt)
       add("oknod-trigger", {
         position: position === "bottom-right" ? "bottom-right" : "bottom-left",
       });

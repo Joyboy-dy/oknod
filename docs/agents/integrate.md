@@ -38,7 +38,7 @@ Then pick the files from these tables:
 | Prisma | `@oknod/prisma` | copy the `OknodProof` model, then migrate |
 | Other | ask the user | a custom `OknodStorage`, see [@oknod/server](https://github.com/Joyboy-dy/oknod/blob/main/packages/server/README.md) |
 
-**No tracker.** If no tracker was found, keep `"categories": {}` and `"services": []`: there is no consent to ask for, so the widgets show no banner and no reopen button, record nothing, and `openPreferences()` opens a "necessary cookies only" notice with one close button. Tell the user, skip the gating in step 6, and add the footer link of step 6. Documents and proofs work as usual.
+**No tracker.** If no tracker was found, keep `"categories": {}` and `"services": []`: there is no consent to ask for, so the widgets show no banner and no reopen button, record nothing, and `openPreferences()` opens a "necessary cookies only" notice with one close button (`mountWidgets(oknod, { trigger: true })` or `<OknodProvider widgets={{ trigger: true }}>` adds a reopen button anyway). Tell the user, skip the gating in step 6, and add the footer link of step 6. Documents and proofs work as usual.
 
 **No backend.** Tell the user that the banner and the script blocking work, but the choice stays in the visitor's cookie and no proof is recorded. Then: install only `@oknod/core @oknod/widgets` if the site has a bundler (Vite…), else nothing; in step 3 leave out `endpoint` and `documents` (without a bundler, the config goes inline in step 6 and there is no `oknod.json`); skip steps 4, 5 and 7; in step 6 use the Other path with a bundler, or the import map without one; in step 8 only the browser checks apply.
 
@@ -228,7 +228,10 @@ If a middleware (`middleware.ts`, or `proxy.ts` in Next.js 16) requires sign-in 
 **Retention and account deletion.** Not legal advice: give the user these two points and let them decide; never edit the legal pages without asking.
 
 - oknod never deletes a proof. Proofs exist to show that consent was given, so keep them while the processing they cover goes on, then for the period in which a claim can still be brought (the CNIL's recommendation). Sample sentence for the privacy policy: "We keep a record of your cookie choices and of your acceptance of our terms, signed and stored in our own database, to prove your consent. We keep it as long as you use the service and then for [5] years, after which it is deleted."
-- Proofs are signed over the `subjectId`: replacing it (pseudonymizing) breaks the signature. When a user deletes their account, keep their proofs as evidence (legitimate interest, limited period), say so on the account deletion page ("We keep the record of your consents for [5] years as evidence, then delete it."), and delete them once that period ends. That purge is the app's job, the only delete ever run on `oknod_proofs`: a scheduled job, agreed with the user, that deletes the rows (`subject_id`) of accounts deleted longer ago than the chosen period.
+- Proofs are signed over the `subjectId`: replacing it (pseudonymizing) breaks the signature. When a user deletes their account, keep their proofs as evidence (legitimate interest, limited period), say so on the account deletion page ("We keep the record of your consents for [5] years as evidence, then delete it."), and delete them once that period ends.
+- That purge is the app's job, the only delete ever run on `oknod_proofs`: a scheduled job, agreed with the user, with the chosen period (5 years above):
+  - Anonymous proofs (`subject_type = 'anonymous'`): delete those whose `created_at` is older than the consent lifetime (`consentMaxAgeDays`, 390 days by default) plus the chosen period. PostgreSQL: `DELETE FROM oknod_proofs WHERE subject_type = 'anonymous' AND created_at < now() - interval '390 days' - interval '5 years';` (adapt the date arithmetic to the database).
+  - User proofs (`subject_type = 'user'`), either way: keep a tombstone `(user_id, deleted_at)` in an app table when an account is deleted, and delete the proofs whose `subject_id` has a `deleted_at` older than the chosen period (then the tombstone); or, without a tombstone, delete the user proofs whose `created_at` is older than the chosen period and whose `subject_id` no longer matches an existing account.
 
 ## 6. Client
 
@@ -371,7 +374,7 @@ Without `@oknod/react`, write the elements (React 18 with TypeScript: declare th
 
 Each field adds a hidden `oknod_acceptance` input holding a token, empty while its box is unchecked. The form must be read as `FormData` (a `<form action>`, a server action, or `new FormData(form)`). If the submit handler sends JSON built from state (react-hook-form, controlled inputs), add `new FormData(event.currentTarget).getAll("oknod_acceptance")` to the payload and read that array on the server.
 
-**The project's own checkbox.** If the design system has its own checkbox component, or forbids native controls, use `usePolicyAcceptance` instead of `<PolicyAcceptance>`: same rules, no markup. `token` is `""` while the box is unchecked; `validate()` returns `false` and sets `invalid` when a required box is unchecked. Newsletter: a second hook with `{ documents: ["newsletter"], optional: true }`.
+**The project's own checkbox.** If the design system has its own checkbox component, or forbids native controls, use `usePolicyAcceptance` instead of `<PolicyAcceptance>`: same rules, no markup. `token` is `""` while the box is unchecked; `validate()` returns `false` and sets `invalid` when a required box is unchecked. `text` holds the label around the links (`before`, `and`, `after`) and the `error` message, in the config's locale, tone and `texts`. Newsletter: a second hook with `{ documents: ["newsletter"], optional: true }`.
 
 ```tsx
 "use client";
@@ -396,16 +399,18 @@ export function SignupForm() {
           onCheckedChange={(v) => terms.setChecked(v === true)}
           aria-invalid={terms.invalid}
         />
-        I accept the{" "}
+        {terms.text.before}
         {terms.docs.map((d, i) => (
           <Fragment key={d.id}>
-            {i > 0 && " and "}
-            <a href={d.url}>{d.name}</a>
+            {i > 0 && (i < terms.docs.length - 1 ? ", " : ` ${terms.text.and} `)}
+            <a href={d.url} target="_blank" rel="noopener noreferrer">
+              {d.name}
+            </a>
           </Fragment>
         ))}
-        .
+        {terms.text.after}
       </label>
-      {terms.invalid && <p role="alert">Check the box to continue.</p>}
+      {terms.invalid && <p role="alert">{terms.text.error}</p>}
       <input type="hidden" name="oknod_acceptance" value={terms.token} />
       <button type="submit">Sign up</button>
     </form>
@@ -485,6 +490,7 @@ export const auth = betterAuth({
           }
         },
         after: async (user, ctx) => {
+          if (ctx?.path !== "/sign-up/email") return;
           const oknod = await getOknod();
           for (const token of tokensOf(ctx?.headers))
             await oknod.recordAcceptance({ subjectId: user.id, token, headers: ctx?.headers });
@@ -517,7 +523,21 @@ import { AcceptanceGate } from "@oknod/react";
 />
 ```
 
-Without React: `<oknod-acceptance-gate require="terms,privacy"></oknod-acceptance-gate>` and a `document.addEventListener("oknod-signout", …)` listener (`oknod-accepted` fires after a success). `require` takes legal documents only, never `newsletter`. For your own UI instead, call `await (await getOknod()).pendingAcceptance(userId, { require: ["terms", "privacy"] })` on the server: it returns the `{ documentId, version }` still to accept, then record with `<PolicyAcceptance>` and `recordAcceptance` as above.
+Without React: `<oknod-acceptance-gate require="terms,privacy"></oknod-acceptance-gate>` and a `document.addEventListener("oknod-signout", …)` listener (`oknod-accepted` fires after a success). `require` takes legal documents only, never `newsletter` (`GET /pending` answers 400 `marketing_not_required`, `pendingAcceptance` throws `OknodBadRequest`). For your own UI instead, call `await (await getOknod()).pendingAcceptance(userId, { require: ["terms", "privacy"] })` on the server: it returns the `{ documentId, version }` still to accept, then record with `<PolicyAcceptance>` and `recordAcceptance` as above.
+
+The gate is a UI step and does not open when /pending fails. Where acceptance must be enforced, check `pendingAcceptance(user.id, …)` on the server (middleware or loader):
+
+```ts
+import { getOknod } from "@/lib/oknod";
+
+// in the authenticated layout's loader or middleware, with the signed-in user
+const pending = await (await getOknod()).pendingAcceptance(String(user.id), {
+  require: ["terms", "privacy"],
+});
+if (pending.length) {
+  // render the gate only, or redirect to a page that renders it; keep sign-out reachable
+}
+```
 
 **Demo and seed accounts.** The gate also stops seeded users. Either do not render it for them (for example an `@example.com` email), or record their acceptance in the seed script, after creating each one. A proof states that a person accepted: do this for fake accounts only, never for real users.
 
@@ -545,7 +565,7 @@ The integration is done when every check passes. Run them against the dev server
 
 - [ ] The project's build passes: `bun run build`, `pnpm build`, `npm run build` or `yarn build`. Its typecheck, lint and tests still pass.
 - [ ] `curl -s http://localhost:3000/api/oknod/keys` prints `{"keys":{"<16 hex chars>":"MCowBQYDK2VwAyEA…"}}`.
-- [ ] A proof reaches the database. On a dev database only (proofs cannot be deleted), run the command below: it prints `{"id":"…"}`, and `SELECT document_id, action, method, subject_type FROM oknod_proofs ORDER BY created_at DESC LIMIT 5;` shows `cookies | reject_all | api | anonymous`.
+- [ ] A proof reaches the database. On a dev database only (oknod never deletes proofs, and the app purges them only after its retention period), run the command below: it prints `{"id":"…"}`, and `SELECT document_id, action, method, subject_type FROM oknod_proofs ORDER BY created_at DESC LIMIT 5;` shows `cookies | reject_all | api | anonymous`.
 
   ```sh
   curl -s -X POST http://localhost:3000/api/oknod/consent -H "content-type: application/json" -d '{"anonymousId":"agent-check","action":"reject_all","method":"api","choices":{},"policyVersion":"2026-12-01"}'

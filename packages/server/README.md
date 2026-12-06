@@ -12,8 +12,8 @@ bun add @oknod/server
 
 - `createOknodServer({ config, storage, signingKey, getSubject, ... })` returns `{ handler, recordAcceptance, checkAcceptance, latest, pendingAcceptance, verify, publicKeys }`.
   - `recordAcceptance({ subjectId, token, request?, headers? })`: `headers` (a `Headers` or a plain object) gives the user agent and IP hash when there is no `Request`, e.g. in a Better Auth hook. `request` wins when both are given.
-  - `pendingAcceptance(subjectId, { require: ["terms", "privacy"] })` returns `{ documentId, version }[]`: required documents whose newest user proof is not an `accept` of the current version (none yet, withdrawn, or older version). For OAuth sign-ups, existing accounts and new versions.
-- Routes under `basePath`: `POST /consent`, `POST /identify`, `POST /accept`, `POST /withdraw`, `GET /pending?require=terms,privacy` (session required; `{ pending: [...] }`, 400 `unknown_document`), `GET /keys`, `GET /me/proofs`.
+  - `pendingAcceptance(subjectId, { require: ["terms", "privacy"] })` returns `{ documentId, version }[]`: required documents whose newest user proof is not an `accept` of the current version (none yet, withdrawn, or older version). For OAuth sign-ups, existing accounts and new versions. Throws `OknodBadRequest` on an unknown id or a marketing document (marketing stays refusable, so it is never required).
+- Routes under `basePath`: `POST /consent`, `POST /identify`, `POST /accept`, `POST /withdraw`, `GET /pending?require=terms,privacy` (session required; `{ pending: [...] }`, 400 `unknown_document` or `marketing_not_required`), `GET /keys`, `GET /me/proofs`. The session-dependent `GET /pending` and `GET /me/proofs` answer with `cache-control: private, no-store`.
 - `generateKeyPair()`, `importSigningKey`, `keyIdOf`.
 - `encodeAcceptanceToken`, `verifyProof`, `canonicalJson`, `hashDocuments`, `memoryStorage`.
 - Types `RecordAcceptanceArgs`, `PendingDocument`, `Proof`, `OknodStorage`.

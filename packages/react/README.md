@@ -16,18 +16,18 @@ Peer dependencies: `react` and `react-dom` 19.
 
 ## Exports
 
-| Export                                                 | Purpose                                                                                              |
-| ------------------------------------------------------ | ---------------------------------------------------------------------------------------------------- |
-| `<OknodProvider config widgets?>`                      | Calls `init(config)` once in the browser and, by default, `mountWidgets`                             |
-| `useOknod()`                                           | The `Oknod` instance, or `null` on the server and before the first effect                            |
-| `useConsent()`                                         | `Record<string, boolean>`, every declared category as true or false, updated on every change         |
-| `<ConsentGate category fallback?>`                     | Renders its children only once the category is granted                                               |
-| `<CookieBanner variant? position?>`                    | `<oknod-banner>`                                                                                     |
-| `<CookiePreferences />`                                | `<oknod-preferences>`                                                                                |
-| `<ConsentTrigger position? />`                         | `<oknod-trigger>`                                                                                    |
-| `<PolicyAcceptance documents mode? optional?>`         | `<oknod-policy-acceptance>`; `documents` is a `string[]`                                             |
-| `usePolicyAcceptance({ documents, mode?, optional? })` | Headless acceptance for your own checkbox: `{ checked, setChecked, token, docs, invalid, validate }` |
-| `<AcceptanceGate require onSignOut onAccepted?>`       | `<oknod-acceptance-gate>`: asks a signed-in user without a valid proof to accept or sign out         |
+| Export                                                 | Purpose                                                                                                    |
+| ------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------- |
+| `<OknodProvider config widgets?>`                      | Calls `init(config)` once in the browser and, by default, `mountWidgets`                                   |
+| `useOknod()`                                           | The `Oknod` instance, or `null` on the server and before the first effect                                  |
+| `useConsent()`                                         | `Record<string, boolean>`, every declared category as true or false, updated on every change               |
+| `<ConsentGate category fallback?>`                     | Renders its children only once the category is granted                                                     |
+| `<CookieBanner variant? position?>`                    | `<oknod-banner>`                                                                                           |
+| `<CookiePreferences />`                                | `<oknod-preferences>`                                                                                      |
+| `<ConsentTrigger position? />`                         | `<oknod-trigger>`                                                                                          |
+| `<PolicyAcceptance documents mode? optional?>`         | `<oknod-policy-acceptance>`; `documents` is a `string[]`                                                   |
+| `usePolicyAcceptance({ documents, mode?, optional? })` | Headless acceptance for your own checkbox: `{ checked, setChecked, token, docs, text, invalid, validate }` |
+| `<AcceptanceGate require onSignOut onAccepted?>`       | `<oknod-acceptance-gate>`: asks a signed-in user without a valid proof to accept or sign out               |
 
 `widgets` on the provider is `false` (mount nothing) or `{ variant?, position?, trigger? }`, the same options as `mountWidgets`. Without it, the provider mounts the banner, the preferences and the trigger at idle, and the `variant` defaults to `config.widget`.
 
@@ -164,16 +164,18 @@ export async function signup(formData: FormData) {
 }
 ```
 
-**Your own checkbox.** `usePolicyAcceptance` applies the same rules without rendering anything. `token` is `""` until the box is checked (put it in a hidden `oknod_acceptance` input, or in your JSON body); `docs` is `{ id, name, url? }[]` for the label links; `validate()` returns `false` and sets `invalid` when a required box is unchecked, which also covers `noValidate` forms.
+**Your own checkbox.** `usePolicyAcceptance` applies the same rules without rendering anything. `token` is `""` until the box is checked (put it in a hidden `oknod_acceptance` input, or in your JSON body); `docs` is `{ id, name, url? }[]` for the label links; `text` is `{ before, and, after, error }`, the label around the links and the error message in the config's locale, tone and `texts`; `validate()` returns `false` and sets `invalid` when a required box is unchecked, which also covers `noValidate` forms.
 
 ```tsx
 const terms = usePolicyAcceptance({ documents: ["terms", "privacy"] });
 // <MyCheckbox checked={terms.checked} onChange={terms.setChecked} invalid={terms.invalid} />
+// label: {terms.text.before}<a href={d.url} target="_blank" rel="noopener noreferrer">{d.name}</a> … {terms.text.after}
+// {terms.invalid && <p role="alert">{terms.text.error}</p>}
 // <input type="hidden" name="oknod_acceptance" value={terms.token} />
 // onSubmit: if (!terms.validate()) e.preventDefault();
 ```
 
-**OAuth and existing accounts.** Render `<AcceptanceGate require={["terms", "privacy"]} onSignOut={signOut} />` in the signed-in layout. It renders nothing for visitors or when every document is accepted; otherwise it opens a dialog that cannot be dismissed until the user accepts (recorded through `POST /accept`, then `onAccepted`) or signs out (`onSignOut`, where you call your auth library).
+**OAuth and existing accounts.** Render `<AcceptanceGate require={["terms", "privacy"]} onSignOut={signOut} />` in the signed-in layout. It renders nothing for visitors or when every document is accepted; otherwise it opens a dialog that cannot be dismissed until the user accepts (recorded through `POST /accept`, then `onAccepted`) or signs out (`onSignOut`, where you call your auth library). Changing `require` after mount checks again. The gate is a UI step and does not open when /pending fails. Where acceptance must be enforced, check `pendingAcceptance(user.id, …)` on the server (middleware or loader).
 
 The `newsletter` document is `type: "marketing"` in the shared config, so give it its own `<PolicyAcceptance optional>`: a marketing document must be a checkbox the user can leave empty, and cannot share a token with another document. A server action has no `Request`: pass `request` to `recordAcceptance` from a route handler if you want the user agent and truncated IP on the proof.
 

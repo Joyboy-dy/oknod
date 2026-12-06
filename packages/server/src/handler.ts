@@ -58,7 +58,7 @@ export interface OknodServer {
   /**
    * Documents of `opts.require` the user still has to accept: the newest user proof
    * is missing, a `withdraw`, or for an older version. Throws `OknodBadRequest`
-   * on an unknown document id.
+   * on an unknown document id or a marketing document (it is refusable, never required).
    */
   pendingAcceptance(
     subjectId: string,
@@ -69,11 +69,13 @@ export interface OknodServer {
 }
 
 const MAX_BODY = 4096;
-const json = (status: number, body: unknown) =>
+const json = (status: number, body: unknown, h: Record<string, string> = {}) =>
   new Response(JSON.stringify(body), {
     status,
-    headers: { "content-type": "application/json" },
+    headers: { "content-type": "application/json", ...h },
   });
+// Answers that depend on the session cookie must not be cached or shared.
+const PRIVATE = { "cache-control": "private, no-store" };
 const err = (status: number, error: string) => json(status, { error });
 const isObj = (x: unknown): x is Record<string, unknown> =>
   typeof x === "object" && x !== null && !Array.isArray(x);
@@ -256,6 +258,11 @@ export async function createOknodServer(
       throw new OknodBadRequest(
         `[oknod] pendingAcceptance got unknown document ${unknown.map((id) => `"${id}"`).join(", ")}: list only ids declared in config.documents.`,
       );
+    const m = ids.find((id) => config.documents[id]?.type === "marketing");
+    if (m)
+      throw new OknodBadRequest(
+        `[oknod] pendingAcceptance got marketing document "${m}": it must stay refusable, so it cannot be required. Remove it from require.`,
+      );
     const out = await Promise.all(
       ids.map(async (id) => {
         const version = config.documents[id]?.version ?? "";
@@ -421,10 +428,14 @@ export async function createOknodServer(
           .map((x) => x.trim())
           .filter(Boolean);
         if (!ids.length) return err(400, "invalid_payload");
+        if (ids.some((id) => config.documents[id]?.type === "marketing"))
+          return err(400, "marketing_not_required");
         try {
-          return json(200, {
-            pending: await pendingAcceptance(user, { require: ids }),
-          });
+          return json(
+            200,
+            { pending: await pendingAcceptance(user, { require: ids }) },
+            PRIVATE,
+          );
         } catch (e) {
           if (e instanceof OknodBadRequest) return err(400, "unknown_document");
           throw e;
@@ -436,12 +447,16 @@ export async function createOknodServer(
       "GET",
       async (_req, user) =>
         user
-          ? json(200, {
-              proofs: await storage.list({
-                subjectId: user,
-                subjectType: "user",
-              }),
-            })
+          ? json(
+              200,
+              {
+                proofs: await storage.list({
+                  subjectId: user,
+                  subjectType: "user",
+                }),
+              },
+              PRIVATE,
+            )
           : err(401, "unauthenticated"),
     ],
   };

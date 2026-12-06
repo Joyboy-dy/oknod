@@ -20,28 +20,28 @@ export interface PolicyDoc {
 /**
  * The acceptance rules shared by `<oknod-policy-acceptance>`, the gate and `usePolicyAcceptance`:
  * the documents with their token, or the problem to log after `[oknod] `.
+ * `src` names what the ids came from in that message.
  */
 export function policyDocs(
   c: NormalizedConfig,
   ids: string[],
   implicit: boolean,
   optional: boolean,
+  src = "documents on <oknod-policy-acceptance>",
 ): { docs: PolicyDoc[]; token: string } | string {
   const unique = [...new Set(ids.map((s) => s.trim()).filter(Boolean))];
   if (!unique.length)
-    return 'documents is empty on <oknod-policy-acceptance>: list document ids declared in config.documents, e.g. documents="terms,privacy".';
+    return `${src} is empty: list document ids declared in config.documents, e.g. "terms,privacy".`;
   for (const id of unique)
     if (!Object.hasOwn(c.documents, id))
-      return `${id} is not declared in config.documents: add it to init({ documents }) or fix the documents attribute.`;
-  const marketing = unique.filter(
-    (id) => c.documents[id]?.type === "marketing",
-  );
-  if (marketing.length && implicit)
-    return `${marketing[0]} is a marketing document and cannot use mode="implicit": use mode="checkbox" in its own <oknod-policy-acceptance optional>.`;
-  if (marketing.length && !optional)
-    return `${marketing[0]} is a marketing document and must be refusable: add the optional attribute.`;
-  if (marketing.length && marketing.length < unique.length)
-    return `documents mixes marketing (${marketing[0]}) with other types: put each marketing document in its own <oknod-policy-acceptance optional>.`;
+      return `${id} in ${src} is not declared in config.documents: add it to init({ documents }) or remove it.`;
+  const m = unique.filter((id) => c.documents[id]?.type === "marketing");
+  if (m.length && implicit)
+    return `${m[0]} in ${src} is a marketing document and cannot be accepted implicitly: use the checkbox mode.`;
+  if (m.length && !optional)
+    return `${m[0]} in ${src} is a marketing document and must be refusable: make it optional.`;
+  if (m.length && m.length < unique.length)
+    return `${src} mixes marketing (${m[0]}) with other types: give each marketing document its own optional acceptance.`;
   return {
     docs: unique.map((id) => {
       const url = safeUrl(c.documents[id]?.url);

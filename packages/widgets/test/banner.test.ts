@@ -328,11 +328,12 @@ test("no optional category: no banner, no trigger, necessary-only preferences, n
   mountWidgets(o, { variant: "modal" });
   expect(banner()).toBeNull();
   expect(document.querySelector("oknod-trigger")).toBeNull();
-  // Elements placed by hand stay empty too.
+  // A banner placed by hand stays empty; a trigger placed by hand is a deliberate reopen button.
   for (const tag of ["oknod-banner", "oknod-trigger"])
     document.body.appendChild(document.createElement(tag));
   expect(banner().children.length).toBe(0);
-  expect(document.querySelector("oknod-trigger")?.children.length).toBe(0);
+  expect(document.querySelector("oknod-trigger button")).not.toBeNull();
+  document.querySelector("oknod-trigger")?.remove();
   const prefs = document.querySelector("oknod-preferences") as HTMLElement;
   o.openPreferences();
   const buttons = Array.from(prefs.querySelectorAll("button"));

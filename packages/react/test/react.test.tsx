@@ -399,3 +399,102 @@ test("AcceptanceGate: nothing on the server; on the client wires oknod-signout a
   expect(accepted).toHaveBeenCalledTimes(1);
   expect(el.querySelector("dialog")).toBeNull();
 });
+
+test("usePolicyAcceptance text: locale, tone, optional and config.texts", async () => {
+  const cases: [Partial<OknodConfig>, boolean, object][] = [
+    [
+      {},
+      false,
+      {
+        before: "J'accepte les ",
+        and: "et",
+        after: ".",
+        error: "Cochez la case pour continuer.",
+      },
+    ],
+    [
+      { tone: "informal" },
+      false,
+      {
+        before: "J'accepte les ",
+        and: "et",
+        after: ".",
+        error: "Coche la case pour continuer.",
+      },
+    ],
+    [
+      { locale: "en" },
+      true,
+      {
+        before: "I accept the ",
+        and: "and",
+        after: " (optional).",
+        error: "Check the box to continue.",
+      },
+    ],
+    [
+      {
+        texts: { acceptDocs: "Lu : {docs} !", and: "&", acceptRequired: "Non" },
+      },
+      false,
+      { before: "Lu : ", and: "&", after: " !", error: "Non" },
+    ],
+  ];
+  for (const [extra, optional, text] of cases) {
+    await render(
+      <OknodProvider config={{ ...cfg, ...extra }} widgets={false}>
+        <Field documents={["terms"]} optional={optional} />
+      </OknodProvider>,
+    );
+    expect(h.text).toEqual(text as never);
+    await render(null);
+    reset();
+  }
+});
+
+const Label = () => {
+  const p = usePolicyAcceptance({ documents: ["terms", "privacy"] });
+  return (
+    <span>
+      {p.text.before}
+      {p.docs.map((d) => d.name).join(` ${p.text.and} `)}
+      {p.text.after}
+    </span>
+  );
+};
+
+test("usePolicyAcceptance renders its label on the server", () => {
+  expect(
+    renderToString(
+      <OknodProvider config={cfg} widgets={false}>
+        <Label />
+      </OknodProvider>,
+    ),
+  ).toBe("<span>J&#x27;accepte les <!-- -->terms et privacy<!-- -->.</span>");
+});
+
+test("AcceptanceGate: a require change after mount re-checks", async () => {
+  fetchMock.mockImplementation(async (url: string) =>
+    Response.json({
+      pending: String(url).includes("privacy")
+        ? [{ documentId: "privacy", version: "1" }]
+        : [],
+    }),
+  );
+  const ui = (require: string[]) => (
+    <OknodProvider config={cfg} widgets={false}>
+      <AcceptanceGate require={require} onSignOut={() => {}} />
+    </OknodProvider>
+  );
+  const wait = () =>
+    act(async () => {
+      await new Promise((r) => setTimeout(r, 10));
+    });
+  await render(ui(["terms"]));
+  await wait();
+  const el = host.querySelector("oknod-acceptance-gate") as HTMLElement;
+  expect(el.querySelector("dialog")).toBeNull();
+  await render(ui(["terms", "privacy"]));
+  await wait();
+  expect(el.querySelector("dialog")?.open).toBe(true);
+});

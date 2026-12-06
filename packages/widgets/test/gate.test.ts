@@ -190,3 +190,53 @@ test("marketing, unknown or empty require: one [oknod] console.error, no request
     expect(String(err.mock.calls[0]?.[0])).toStartWith("[oknod] ");
   }
 });
+
+test("/pending fails (500, network): one [oknod] console.warn, nothing shown; 401 stays silent", async () => {
+  fetchMock.mockImplementation(async () => new Response("{}", { status: 500 }));
+  expect((await mountGate()).children.length).toBe(0);
+  expect(warn).toHaveBeenCalledTimes(1);
+  expect(String(warn.mock.calls[0]?.[0])).toMatch(/^\[oknod\] .*500.*: /);
+  document.body.innerHTML = "";
+  warn.mockClear();
+  fetchMock.mockImplementation(async () => {
+    throw new TypeError("offline");
+  });
+  expect((await mountGate()).children.length).toBe(0);
+  expect(warn).toHaveBeenCalledTimes(1);
+  document.body.innerHTML = "";
+  warn.mockClear();
+  fetchMock.mockImplementation(async () => new Response("{}", { status: 401 }));
+  await mountGate();
+  expect(warn).not.toHaveBeenCalled();
+});
+
+test("require set after insertion opens the dialog; a change re-checks", async () => {
+  const el = document.createElement("oknod-acceptance-gate");
+  document.body.appendChild(el);
+  await tick();
+  expect(dlg(el)).toBeNull();
+  el.setAttribute("require", "terms");
+  await tick();
+  expect(dlg(el)?.open).toBe(true);
+  expect(String(fetchMock.mock.calls.at(-1)?.[0])).toBe(
+    "/api/oknod/pending?require=terms",
+  );
+  pending = [{ documentId: "privacy", version: "2" }];
+  el.setAttribute("require", "privacy");
+  await tick();
+  expect(dlg(el)?.textContent).toContain("politique");
+  expect(el.querySelectorAll("dialog").length).toBe(1);
+});
+
+test("createElement then setAttribute before append: one request", async () => {
+  await mountGate();
+  expect(fetchMock).toHaveBeenCalledTimes(1);
+});
+
+test("a misconfigured gate does not block a correct second gate", async () => {
+  await mountGate("nope");
+  expect(err).toHaveBeenCalledTimes(1);
+  const el = await mountGate("terms");
+  expect(dlg(el)?.open).toBe(true);
+  expect(warn).not.toHaveBeenCalled();
+});

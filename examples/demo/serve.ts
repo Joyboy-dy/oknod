@@ -156,7 +156,9 @@ document.getElementById("reset").onclick = () => {
 document.getElementById("gate").onclick = () => {
   document.cookie = "demo_user=gate-" + Date.now() + "; Path=/";
   document.querySelector("oknod-acceptance-gate")?.remove();
-  document.body.appendChild(document.createElement("oknod-acceptance-gate")).setAttribute("require", "terms,privacy");
+  const gate = document.createElement("oknod-acceptance-gate");
+  gate.setAttribute("require", "terms,privacy");
+  document.body.appendChild(gate);
 };
 const gateDone = (msg) => {
   document.cookie = "demo_user=; Max-Age=0; Path=/";
