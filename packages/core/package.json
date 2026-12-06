@@ -1,6 +1,6 @@
 {
   "name": "@oknod/core",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Cookie consent in the browser: consent cookie, script blocking, Google Consent Mode v2 and signed-proof sending, in under 5 KB.",
   "keywords": [
     "cookie-consent",
@@ -56,5 +56,11 @@
   "scripts": {
     "build": "tsdown src/index.ts src/server.ts src/dev.ts --format esm --dts --no-fixed-extension && bun ../../scripts/copy-agent-docs.ts",
     "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "engines": {
+    "node": ">=20.19"
+  },
+  "publishConfig": {
+    "access": "public"
   }
 }

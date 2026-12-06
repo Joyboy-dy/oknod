@@ -1,6 +1,6 @@
 {
   "name": "@oknod/server",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Server side of oknod: Ed25519-signed proofs of cookie consent and document acceptance, with a framework-agnostic Request/Response handler.",
   "keywords": [
     "cookie-consent",
@@ -50,5 +50,11 @@
   },
   "dependencies": {
     "@oknod/core": "workspace:*"
+  },
+  "engines": {
+    "node": ">=20.19"
+  },
+  "publishConfig": {
+    "access": "public"
   }
 }

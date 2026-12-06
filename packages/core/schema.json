@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://oknod.dev/schema.json",
+  "$id": "https://unpkg.com/@oknod/core/schema.json",
   "title": "oknod configuration",
   "type": "object",
   "required": ["cookiePolicyVersion", "categories"],
