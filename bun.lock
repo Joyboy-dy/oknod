@@ -16,11 +16,11 @@
     },
     "packages/core": {
       "name": "@oknod/core",
-      "version": "0.0.0",
+      "version": "0.1.0",
     },
     "packages/drizzle": {
       "name": "@oknod/drizzle",
-      "version": "0.0.0",
+      "version": "0.1.0",
       "dependencies": {
         "@oknod/server": "workspace:*",
       },
@@ -33,14 +33,14 @@
     },
     "packages/prisma": {
       "name": "@oknod/prisma",
-      "version": "0.0.0",
+      "version": "0.1.0",
       "dependencies": {
         "@oknod/server": "workspace:*",
       },
     },
     "packages/react": {
       "name": "@oknod/react",
-      "version": "0.0.0",
+      "version": "0.1.0",
       "dependencies": {
         "@oknod/core": "workspace:*",
         "@oknod/widgets": "workspace:*",
@@ -58,14 +58,14 @@
     },
     "packages/server": {
       "name": "@oknod/server",
-      "version": "0.0.0",
+      "version": "0.1.0",
       "dependencies": {
         "@oknod/core": "workspace:*",
       },
     },
     "packages/widgets": {
       "name": "@oknod/widgets",
-      "version": "0.0.0",
+      "version": "0.1.0",
       "dependencies": {
         "@oknod/core": "workspace:*",
       },
