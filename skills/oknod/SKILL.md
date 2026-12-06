@@ -13,9 +13,9 @@ Before writing any code, read the full guide and follow it step by step: `node_m
 2. Install: `@oknod/core @oknod/server @oknod/widgets`, plus `@oknod/react` (React 19) and `@oknod/drizzle` or `@oknod/prisma`.
 3. Configure: `oknod.json` at the root, and `lib/oknod-config.ts`, the one module both the browser and the server import.
 4. Keys: generate `OKNOD_SIGNING_KEY` once into the git-ignored env file.
-5. Server: storage table and migration, `lib/oknod.ts` with a lazy `getOknod()` (`createOknodServer` with `getSubject` on the app's session), the `/api/oknod/*` route.
-6. Client: `OknodProvider` in the root layout (or `init` + `mountWidgets`, or an import map without a bundler), gate every tracker, Consent Mode default if gtag is present.
-7. Forms: `PolicyAcceptance` in the signup form, newsletter in its own optional field; `checkAcceptance(tokens, { require: ["terms", "privacy"] })` before creating the user (stores nothing; show a form error on failure), then `recordAcceptance` for each token.
+5. Server: storage table and migration, `lib/oknod.ts` with a lazy `getOknod()` (`createOknodServer` with `getSubject` on the app's session), the `/api/oknod/*` route; tell the user how long proofs are kept and what happens on account deletion (not legal advice).
+6. Client: `OknodProvider` in the root layout (or `init` + `mountWidgets`, or an import map without a bundler), gate every tracker, Consent Mode default if gtag is present. No tracker: empty `categories`, no banner, a footer link to `openPreferences()`.
+7. Forms: `PolicyAcceptance` in the signup form, newsletter in its own optional field; `checkAcceptance(tokens, { require: ["terms", "privacy"] })` before creating the user (stores nothing; show a form error on failure), then `recordAcceptance` for each token. Own checkbox: `usePolicyAcceptance`. Better Auth: tokens in a header, checked in the `before` hook, recorded in the `after` hook with `headers`. OAuth and existing accounts: `<AcceptanceGate>` (or `pendingAcceptance`).
 8. Verify: run the checklist of the guide.
 9. Never: the list below.
 
@@ -29,4 +29,4 @@ Before writing any code, read the full guide and follow it step by step: `node_m
 - Never commit, log or print `OKNOD_SIGNING_KEY`, and never replace a key that has signed proofs without keeping its public key in `previousPublicKeys`.
 - Never declare a tracker as `necessary` to skip the banner.
 - Never write a second config for the server or call `init` twice: `lib/oknod-config.ts` serves both sides.
-- Never update or delete rows in `oknod_proofs`: proofs are append-only.
+- Never update rows in `oknod_proofs`, and never delete them outside the retention purge agreed with the user (step 5): proofs are append-only.

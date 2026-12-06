@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { renderToString } from "react-dom/server";
 import {
+  AcceptanceGate,
   ConsentGate,
   CookieBanner,
   OknodProvider,
@@ -17,6 +18,7 @@ test("built bundle renders on the server without a DOM", () => {
       <CookieBanner />
       <PolicyAcceptance documents={["terms"]} />
       <ConsentGate category="analytics">secret</ConsentGate>
+      <AcceptanceGate require={["terms"]} onSignOut={() => {}} />
     </OknodProvider>,
   );
   expect(html).not.toContain("secret");

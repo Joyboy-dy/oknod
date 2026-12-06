@@ -1,6 +1,6 @@
 {
   "name": "@oknod/core",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Cookie consent in the browser: consent cookie, script blocking, Google Consent Mode v2 and signed-proof sending, in under 5 KB.",
   "keywords": [
     "cookie-consent",

@@ -1,6 +1,6 @@
 {
   "name": "@oknod/prisma",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Prisma storage adapter and schema for oknod consent proofs.",
   "keywords": [
     "cookie-consent",

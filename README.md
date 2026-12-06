@@ -8,16 +8,16 @@ Open-source cookie consent with signed proofs of acceptance. The browser library
 | -------------------------------------- | ------------------------------- |
 | ![Corner card](docs/images/corner.png) | ![Modal](docs/images/modal.png) |
 
-Status: `@oknod/core`, `@oknod/server`, the Drizzle and Prisma storage adapters, the widgets (`@oknod/widgets`) and the React bindings (`@oknod/react`) are available. Core plus all widgets weigh about 13.4 KB gzip. A CLI is coming later. You can also skip the widgets and build your own UI on top of `acceptAll`, `rejectAll` and `set`.
+Status: `@oknod/core`, `@oknod/server`, the Drizzle and Prisma storage adapters, the widgets (`@oknod/widgets`) and the React bindings (`@oknod/react`) are available. Core plus all widgets weigh about 15.1 KB gzip. A CLI is coming later. You can also skip the widgets and build your own UI on top of `acceptAll`, `rejectAll` and `set`.
 
-| Package                              | Purpose                                                                                 |
-| ------------------------------------ | --------------------------------------------------------------------------------------- |
-| [`@oknod/core`](packages/core)       | Browser library: consent state, script gating, Google Consent Mode                      |
-| [`@oknod/server`](packages/server)   | Fetch-API handler, signing, proof verification                                          |
-| [`@oknod/widgets`](packages/widgets) | Web Components: banner (3 formats), preferences, reopen button, signup acceptance field |
-| [`@oknod/react`](packages/react)     | React 19 provider, hooks and components, SSR-safe                                       |
-| [`@oknod/drizzle`](packages/drizzle) | Storage for Drizzle (pg, mysql, sqlite)                                                 |
-| [`@oknod/prisma`](packages/prisma)   | Storage for Prisma                                                                      |
+| Package                              | Purpose                                                                                                  |
+| ------------------------------------ | -------------------------------------------------------------------------------------------------------- |
+| [`@oknod/core`](packages/core)       | Browser library: consent state, script gating, Google Consent Mode                                       |
+| [`@oknod/server`](packages/server)   | Fetch-API handler, signing, proof verification                                                           |
+| [`@oknod/widgets`](packages/widgets) | Web Components: banner (3 formats), preferences, reopen button, signup acceptance field, acceptance gate |
+| [`@oknod/react`](packages/react)     | React 19 provider, hooks and components, SSR-safe                                                        |
+| [`@oknod/drizzle`](packages/drizzle) | Storage for Drizzle (pg, mysql, sqlite)                                                                  |
+| [`@oknod/prisma`](packages/prisma)   | Storage for Prisma                                                                                       |
 
 ## Using an AI agent?
 
@@ -73,6 +73,8 @@ Gate a script by giving it `type="text/plain"` and a `data-oknod` category. It r
 ```
 
 `necessary` is always declared and always `true`. Every other category is `false` until the visitor chooses. Withdrawing a category deletes the cookies listed in its services.
+
+No tracker at all? Leave `categories` empty: there is nothing to consent to, so the widgets show no banner and no reopen button, and `openPreferences()` (from a footer link) shows a "necessary cookies only" notice. `hasOptional(config)` tells you which case you are in. French sites that say "tu" set `tone: "informal"`.
 
 For Google Consent Mode, inline the default (it denies the ad and analytics signals) before loading gtag. `init` then sends the `update` call for you:
 
@@ -240,6 +242,16 @@ for (const token of tokens)
   await oknod.recordAcceptance({ subjectId: user.id, token, request });
 ```
 
+No `Request` at hand, for example in a Better Auth database hook? Pass `headers` instead: `recordAcceptance({ subjectId, token, headers })` reads the user agent and IP hash from them. The [agent guide](docs/agents/integrate.md#7-forms) has a complete Better Auth recipe.
+
+### OAuth sign-ups and existing accounts
+
+Users who signed up with an OAuth provider, before oknod, or before a new version of the terms have no valid proof. `pendingAcceptance(userId, { require: ["terms", "privacy"] })` returns what they still have to accept (`GET /api/oknod/pending?require=terms,privacy` for the signed-in user), and the ready-made gate asks them in a dialog they cannot dismiss: accept, or sign out.
+
+```tsx
+<AcceptanceGate require={["terms", "privacy"]} onSignOut={signOut} />; // @oknod/react
+```
+
 The server sets `createdAt`, `documentHash` and the subject. A `type: "marketing"` document rejects `implicit_continue`, cannot share a token with another document, and a version that differs from the config is refused.
 
 ## Proof format
@@ -274,6 +286,7 @@ Inside your app: `await (await getOknod()).verify(proof)`. Elsewhere, fetch the 
 - The handler does no CORS handling: serve the endpoint from the same origin as your site.
 - `hashIp` reads the first `x-forwarded-for` entry. A client can set it unless your proxy overwrites it.
 - Proofs are append-only. If storage fails part-way through `recordAcceptance`, earlier proofs stay stored.
+- oknod never deletes a proof, and a proof cannot be pseudonymized (the signature covers `subjectId`). Retention, the privacy policy sentence and account deletion: see [the agent guide](docs/agents/integrate.md#5-server).
 - `getSubject` must return the id from your own session. A `userId` sent by the client is always ignored.
 - Request bodies are limited to 4096 bytes.
 - `@oknod/server/testing` imports `bun:test`: it needs Bun.

@@ -1,6 +1,6 @@
 {
   "name": "@oknod/react",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "React 19 bindings for oknod cookie consent: provider, hooks and components, safe under SSR and StrictMode.",
   "keywords": [
     "cookie-consent",

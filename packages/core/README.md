@@ -12,7 +12,8 @@ bun add @oknod/core
 
 - `init(config)` returns `{ getConsent, status, acceptAll, rejectAll, set, on, openPreferences, identify }`.
 - `gcmDefaultSnippet()` returns the inline Google Consent Mode default (it denies the ad and analytics signals).
-- `activateScripts`, `onCategory`, `deleteCookies`, `normalizeConfig`.
+- `activateScripts`, `onCategory`, `deleteCookies`, `normalizeConfig`, `hasOptional(config)` (false when only `necessary` is declared: no banner needed).
+- Config `tone: "formal" | "informal"`: `"informal"` makes the French widget texts say "tu".
 - `@oknod/core/server`: `readConsent(cookieHeader, normalizeConfig(config))` and `uuidv7`, for server code.
 
 ```ts

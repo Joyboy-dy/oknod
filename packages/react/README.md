@@ -16,16 +16,18 @@ Peer dependencies: `react` and `react-dom` 19.
 
 ## Exports
 
-| Export                                         | Purpose                                                                                      |
-| ---------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| `<OknodProvider config widgets?>`              | Calls `init(config)` once in the browser and, by default, `mountWidgets`                     |
-| `useOknod()`                                   | The `Oknod` instance, or `null` on the server and before the first effect                    |
-| `useConsent()`                                 | `Record<string, boolean>`, every declared category as true or false, updated on every change |
-| `<ConsentGate category fallback?>`             | Renders its children only once the category is granted                                       |
-| `<CookieBanner variant? position?>`            | `<oknod-banner>`                                                                             |
-| `<CookiePreferences />`                        | `<oknod-preferences>`                                                                        |
-| `<ConsentTrigger position? />`                 | `<oknod-trigger>`                                                                            |
-| `<PolicyAcceptance documents mode? optional?>` | `<oknod-policy-acceptance>`; `documents` is a `string[]`                                     |
+| Export                                                 | Purpose                                                                                              |
+| ------------------------------------------------------ | ---------------------------------------------------------------------------------------------------- |
+| `<OknodProvider config widgets?>`                      | Calls `init(config)` once in the browser and, by default, `mountWidgets`                             |
+| `useOknod()`                                           | The `Oknod` instance, or `null` on the server and before the first effect                            |
+| `useConsent()`                                         | `Record<string, boolean>`, every declared category as true or false, updated on every change         |
+| `<ConsentGate category fallback?>`                     | Renders its children only once the category is granted                                               |
+| `<CookieBanner variant? position?>`                    | `<oknod-banner>`                                                                                     |
+| `<CookiePreferences />`                                | `<oknod-preferences>`                                                                                |
+| `<ConsentTrigger position? />`                         | `<oknod-trigger>`                                                                                    |
+| `<PolicyAcceptance documents mode? optional?>`         | `<oknod-policy-acceptance>`; `documents` is a `string[]`                                             |
+| `usePolicyAcceptance({ documents, mode?, optional? })` | Headless acceptance for your own checkbox: `{ checked, setChecked, token, docs, invalid, validate }` |
+| `<AcceptanceGate require onSignOut onAccepted?>`       | `<oknod-acceptance-gate>`: asks a signed-in user without a valid proof to accept or sign out         |
 
 `widgets` on the provider is `false` (mount nothing) or `{ variant?, position?, trigger? }`, the same options as `mountWidgets`. Without it, the provider mounts the banner, the preferences and the trigger at idle, and the `variant` defaults to `config.widget`.
 
@@ -162,6 +164,17 @@ export async function signup(formData: FormData) {
 }
 ```
 
+**Your own checkbox.** `usePolicyAcceptance` applies the same rules without rendering anything. `token` is `""` until the box is checked (put it in a hidden `oknod_acceptance` input, or in your JSON body); `docs` is `{ id, name, url? }[]` for the label links; `validate()` returns `false` and sets `invalid` when a required box is unchecked, which also covers `noValidate` forms.
+
+```tsx
+const terms = usePolicyAcceptance({ documents: ["terms", "privacy"] });
+// <MyCheckbox checked={terms.checked} onChange={terms.setChecked} invalid={terms.invalid} />
+// <input type="hidden" name="oknod_acceptance" value={terms.token} />
+// onSubmit: if (!terms.validate()) e.preventDefault();
+```
+
+**OAuth and existing accounts.** Render `<AcceptanceGate require={["terms", "privacy"]} onSignOut={signOut} />` in the signed-in layout. It renders nothing for visitors or when every document is accepted; otherwise it opens a dialog that cannot be dismissed until the user accepts (recorded through `POST /accept`, then `onAccepted`) or signs out (`onSignOut`, where you call your auth library).
+
 The `newsletter` document is `type: "marketing"` in the shared config, so give it its own `<PolicyAcceptance optional>`: a marketing document must be a checkbox the user can leave empty, and cannot share a token with another document. A server action has no `Request`: pass `request` to `recordAcceptance` from a route handler if you want the user agent and truncated IP on the proof.
 
 ## TanStack Start
@@ -242,7 +255,7 @@ The server function API of TanStack Start changes between releases: check yours.
 
 ## Notes
 
-- **Hydration.** The widgets are custom elements that fill themselves. To keep React from hydrating them, `CookieBanner`, `CookiePreferences`, `ConsentTrigger` and `PolicyAcceptance` render nothing on the server and on the first client render, and put their tag in the DOM right after hydration. Do not expect the tag in the server HTML.
+- **Hydration.** The widgets are custom elements that fill themselves. To keep React from hydrating them, `CookieBanner`, `CookiePreferences`, `ConsentTrigger`, `PolicyAcceptance` and `AcceptanceGate` render nothing on the server and on the first client render, and put their tag in the DOM right after hydration. Do not expect the tag in the server HTML.
 - **Once per page.** `init` runs once per page. The provider reads `config` and `widgets` on its first render only: changing them later has no effect until the page reloads. Passing an inline object is fine.
 - **StrictMode and Fast Refresh.** The provider starts once even when effects run twice, and a remount reuses the instance already on the page instead of calling `init` again (no duplicate proof, no re-init warning).
 - **On the server**, `useConsent()` returns every declared category as `false` except `necessary`, so `ConsentGate` renders its `fallback` there and during hydration, then the real state after.

@@ -50,6 +50,8 @@ mountWidgets(oknod);
 - `<oknod-preferences>`;
 - `<oknod-trigger>`, which only shows after a choice (pass `trigger: false` to skip it).
 
+**No tracker.** When `categories` declares nothing besides `necessary` (`hasOptional(config)` from `@oknod/core` is `false`), there is no consent to ask for: no banner, no trigger, nothing recorded. `openPreferences()` (a footer link) then shows a "necessary cookies only" notice with a single close button.
+
 `mountWidgets` adds only the elements that are not already in the page. A second `<oknod-banner>`, `<oknod-preferences>` or `<oknod-trigger>` renders nothing and logs one `[oknod]` warning: render each once. Options: `variant` (`"banner" | "corner" | "modal"`), `position`, `trigger`. They default to `config.widget`, then to `banner` at the `bottom`.
 
 In a real app, keep this config in one module and import it in both `init` and `createOknodServer({ config })`: both sides must declare the same documents and versions (a version mismatch is refused with `OknodVersionMismatch`, HTTP 409).
@@ -60,7 +62,7 @@ A footer link can reopen the preferences with `oknod.openPreferences()`.
 
 ### Manual placement
 
-`defineWidgets(oknod)` registers the four elements and injects the styles, without inserting anything. Use it when you want the tags where you write them:
+`defineWidgets(oknod)` registers the five elements and injects the styles, without inserting anything. Use it when you want the tags where you write them:
 
 ```ts
 import { defineWidgets } from "@oknod/widgets";
@@ -85,6 +87,7 @@ defineWidgets(oknod);
 | `<oknod-policy-acceptance>` | `documents` | Comma-separated ids declared in `config.documents`, e.g. `terms,privacy`        | required                                                              |
 |                             | `mode`      | `checkbox` (a required box) or `implicit` ("By continuing, you accept…")        | `checkbox`                                                            |
 |                             | `optional`  | Boolean attribute: the box is not `required`                                    | absent                                                                |
+| `<oknod-acceptance-gate>`   | `require`   | Comma-separated legal document ids the signed-in user must have accepted        | required                                                              |
 
 The banner removes its content once the visitor chooses. The trigger appears after a choice and reopens the preferences.
 
@@ -129,11 +132,28 @@ for (const token of tokens)
   await oknod.recordAcceptance({ subjectId: user.id, token, request });
 ```
 
+In a `noValidate` form the browser lets an unchecked required box through: call `el.reportValidity()` on each element in your submit handler. It returns `false`, shows the `acceptRequired` message under the box (`role="alert"`, linked with `aria-describedby`) and focuses it; checking the box clears it. `el.checkValidity()` only returns the boolean.
+
 Rules, checked at render with a `[oknod]` console error:
 
 - Every id must exist in `config.documents`.
 - A `marketing` document must use `mode="checkbox"` and `optional`, in its own element, never mixed with other documents.
 - `implicit` is for legal documents only.
+
+`policyDocs(config, ids, implicit, optional)` applies the same rules and returns `{ docs, token }` or the error message, to build your own field (React: `usePolicyAcceptance`).
+
+### Acceptance gate
+
+For users who never accepted the current documents: OAuth sign-ups, accounts created before oknod, or a new terms version.
+
+```html
+<oknod-acceptance-gate require="terms,privacy"></oknod-acceptance-gate>
+<script type="module">
+  document.addEventListener("oknod-signout", () => signOut()); // your own sign-out
+</script>
+```
+
+It calls `GET {endpoint}/pending?require=…` with the session cookie. It shows nothing when nobody is signed in or nothing is pending. Otherwise it opens a modal dialog that Escape does not close, with links to the pending documents, a required checkbox, "Accept" (disabled until checked) and "Sign out". "Accept" posts the token to `{endpoint}/accept`, closes and fires `oknod-accepted`; a network error or a 409 keeps the dialog open with the `gateError` message. "Sign out" fires `oknod-signout` (bubbles, composed). Marketing documents cannot be required.
 
 ## Theme
 
@@ -177,7 +197,7 @@ Each timing is a duration and an easing; `0s` turns that move off:
 
 ## Texts
 
-French is the default (`locale: "fr"`); `locale: "en"` switches to English. Every string can be replaced through `config.texts`. Placeholders: `{count}`, `{docs}`.
+French is the default (`locale: "fr"`); `locale: "en"` switches to English. `tone: "informal"` switches the French strings to "tu" (no effect in English). Every string can be replaced through `config.texts`, which wins over both. Placeholders: `{count}`, `{docs}`.
 
 ```ts
 init({
@@ -196,11 +216,11 @@ init({
 Keys:
 
 - `body`, `modalBody*` and `keptFor` show the retention as `{months}` ("13 mois", "1 month"), computed from `consentMaxAgeDays`; `modalBody` also takes `{count}`.
-- UI strings: `title`, `body`, `bodyShort`, `policyLink`, `learnMore`, `customize`, `customizeLong`, `rejectAll`, `acceptAll`, `continueWithout`, `modalTitle`, `modalBody`, `modalBodyOne`, `modalBodyNone`, `chooseByCategory`, `keptFor`, `prefsTitle`, `close`, `alwaysOn`, `save`, `showServices`, `hideServices`, `service`, `services`, `manage`, `acceptDocs`, `and`, `implicitPrefix`, `optional`.
+- UI strings: `title`, `body`, `bodyShort`, `policyLink`, `learnMore`, `customize`, `customizeLong`, `rejectAll`, `acceptAll`, `continueWithout`, `modalTitle`, `modalBody`, `modalBodyOne`, `modalBodyNone`, `chooseByCategory`, `keptFor`, `prefsTitle`, `close`, `alwaysOn`, `save`, `showServices`, `hideServices`, `service`, `services`, `manage`, `acceptDocs`, `and`, `implicitPrefix`, `optional`, `onlyNecessary`, `done`, `acceptRequired`, `gateTitle`, `gateBody`, `gateAccept`, `signOut`, `gateError`.
 - Built-in categories: `catNecessary`, `catNecessaryDesc`, `catAnalytics`, `catAnalyticsDesc`, `catMarketing`, `catMarketingDesc`, `catPreferences`, `catPreferencesDesc`.
 - Free keys: `doc:<id>`, `cat:<id>`, `cat:<id>:desc`, `service:<id>:duration`. A category with no `cat:<id>` is shown by its id, with no description.
 
-`TEXTS`, `t` and `categoryText` are exported if you need the defaults.
+`TEXTS`, `TEXTS_FR_INFORMAL`, `t` and `categoryText` are exported if you need the defaults.
 
 ## Comportements
 
@@ -216,12 +236,12 @@ The widgets use native elements only. The UI SDK (`@ui-sdk/web` 0.1.0-beta.24) w
 
 ### Weight
 
-Budget: core plus all widgets at most 20 480 B gzip (hard ceiling 25 600 B, not used). `test/size.test.ts` bundles `init` and `mountWidgets` (all four elements, styles and texts) minified and fails with the measured size if it is over.
+Budget: core plus all widgets at most 20 480 B gzip (hard ceiling 25 600 B, not used). `test/size.test.ts` bundles `init` and `mountWidgets` (every element, styles and texts) minified and fails with the measured size if it is over.
 
 | Bundle                                        | gzip     |
 | --------------------------------------------- | -------- |
-| `@oknod/core` alone                           | 3 842 B  |
-| core + widgets (`size.test.ts`)               | 13 381 B |
+| `@oknod/core` alone                           | 3 941 B  |
+| core + widgets (`size.test.ts`)               | 15 115 B |
 | core + UI SDK dialog + checkbox + collapsible | 71 341 B |
 
 ### Accessibility

@@ -1,6 +1,6 @@
 {
   "name": "@oknod/drizzle",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Drizzle ORM storage adapter for oknod consent proofs (PostgreSQL, MySQL, SQLite).",
   "keywords": [
     "cookie-consent",

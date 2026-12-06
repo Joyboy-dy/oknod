@@ -1,6 +1,6 @@
 {
   "name": "@oknod/widgets",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Cookie consent widgets as Web Components: banner in three formats, preferences dialog, reopen button and document-acceptance field.",
   "keywords": [
     "cookie-consent",

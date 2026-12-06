@@ -13,8 +13,8 @@
   ],
   "scripts": {
     "test": "bun run --filter @oknod/core build && bun run --filter @oknod/server build && bun run --filter @oknod/widgets build && bun run --filter @oknod/react build && bun test packages/core packages/widgets packages/react/test && bun test packages/server packages/drizzle packages/prisma packages/react/ssr",
-    "check": "bun run --filter @oknod/core build && bun run --filter @oknod/server build && bun run --filter @oknod/widgets build && biome check . && bun run --filter '*' typecheck",
-    "test:e2e": "node ./packages/widgets/e2e/styles.e2e.ts && node ./packages/widgets/e2e/banner.e2e.ts && node ./packages/widgets/e2e/preferences.e2e.ts && node ./packages/widgets/e2e/trigger.e2e.ts && node ./packages/widgets/e2e/policy.e2e.ts && node ./packages/widgets/e2e/motion.e2e.ts && node ./packages/widgets/e2e/notracker.e2e.ts && node ./packages/widgets/e2e/gate.e2e.ts",
+    "check": "bun run --filter @oknod/core build && bun run --filter @oknod/server build && bun run --filter @oknod/widgets build && bun run --filter @oknod/react build && biome check . && bun run --filter '*' typecheck",
+    "test:e2e": "bun run --filter @oknod/core build && bun run --filter @oknod/server build && node ./packages/widgets/e2e/styles.e2e.ts && node ./packages/widgets/e2e/banner.e2e.ts && node ./packages/widgets/e2e/preferences.e2e.ts && node ./packages/widgets/e2e/trigger.e2e.ts && node ./packages/widgets/e2e/policy.e2e.ts && node ./packages/widgets/e2e/motion.e2e.ts && node ./packages/widgets/e2e/notracker.e2e.ts && node ./packages/widgets/e2e/gate.e2e.ts",
     "screenshots": "node ./scripts/screenshots.ts",
     "demo": "bun examples/demo/serve.ts",
     "build": "bun run --filter '*' build"

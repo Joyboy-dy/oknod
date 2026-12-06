@@ -38,14 +38,14 @@ Then pick the files from these tables:
 | Prisma | `@oknod/prisma` | copy the `OknodProof` model, then migrate |
 | Other | ask the user | a custom `OknodStorage`, see [@oknod/server](https://github.com/Joyboy-dy/oknod/blob/main/packages/server/README.md) |
 
+**No tracker.** If no tracker was found, keep `"categories": {}` and `"services": []`: there is no consent to ask for, so the widgets show no banner and no reopen button, record nothing, and `openPreferences()` opens a "necessary cookies only" notice with one close button. Tell the user, skip the gating in step 6, and add the footer link of step 6. Documents and proofs work as usual.
+
 **No backend.** Tell the user that the banner and the script blocking work, but the choice stays in the visitor's cookie and no proof is recorded. Then: install only `@oknod/core @oknod/widgets` if the site has a bundler (Vite…), else nothing; in step 3 leave out `endpoint` and `documents` (without a bundler, the config goes inline in step 6 and there is no `oknod.json`); skip steps 4, 5 and 7; in step 6 use the Other path with a bundler, or the import map without one; in step 8 only the browser checks apply.
 
 Stop and ask the user when:
 
 - a consent tool is already there (`react-cookie-consent`, `vanilla-cookieconsent`, `tarteaucitron`, Cookiebot, OneTrust, Axeptio, Didomi): ask whether to replace it;
 - there is no privacy policy page: the banner must link to one;
-- no tracker was found: ask whether they still want the banner (if not, pass `widgets={false}` to the provider, or call `defineWidgets(oknod)` instead of `mountWidgets`, and skip the gating);
-- signup only goes through an OAuth provider (no signup form): ask where the terms should be accepted, for example a page shown after the first sign-in;
 - the framework only has Node `req`/`res` (Express, Fastify) and no Fetch `Request` adapter, or the ORM is Other.
 
 ## 2. Install
@@ -84,7 +84,7 @@ Create `oknod.json` at the project root. It is the only config: the browser and 
 
 Fill it from step 1:
 
-- `locale`: `"fr"` or `"en"` (both built in). For another language, pick the closer one and translate every string through `texts` (keys in the [widgets README](https://github.com/Joyboy-dy/oknod/blob/main/packages/widgets/README.md#texts)).
+- `locale`: `"fr"` or `"en"` (both built in). For another language, pick the closer one and translate every string through `texts` (keys in the [widgets README](https://github.com/Joyboy-dy/oknod/blob/main/packages/widgets/README.md#texts)). Add `"tone": "informal"` when the French site says "tu" to its users: every built-in string then does too (no effect in English).
 - `privacyPolicyUrl`: the page found. `cookiePolicyVersion`: today's date. Change it whenever categories or services change: every visitor is asked again.
 - `services`: one entry per tracker found, from the table below. `categories`: only the categories those services use. `necessary` is always declared for you.
 - `documents`: only if the project has a signup form. `url` is the page linked from the checkbox. Add `"source": "./legal/terms.md"` when the repository holds the text: the server hashes it into each proof (the path resolves against the server's working directory). `source` and `text` are read on the server only; on an edge runtime use `text`. Change a document's `version` whenever its text changes.
@@ -225,6 +225,11 @@ The browser must reach `/api/oknod` on the page's own origin. If the front end i
 
 If a middleware (`middleware.ts`, or `proxy.ts` in Next.js 16) requires sign-in on `/api/*`, let `/api/oknod/` through: anonymous visitors post their cookie choice there, and the handler checks the session itself where needed. Done when `GET /api/oknod/keys` answers (step 8).
 
+**Retention and account deletion.** Not legal advice: give the user these two points and let them decide; never edit the legal pages without asking.
+
+- oknod never deletes a proof. Proofs exist to show that consent was given, so keep them while the processing they cover goes on, then for the period in which a claim can still be brought (the CNIL's recommendation). Sample sentence for the privacy policy: "We keep a record of your cookie choices and of your acceptance of our terms, signed and stored in our own database, to prove your consent. We keep it as long as you use the service and then for [5] years, after which it is deleted."
+- Proofs are signed over the `subjectId`: replacing it (pseudonymizing) breaks the signature. When a user deletes their account, keep their proofs as evidence (legitimate interest, limited period), say so on the account deletion page ("We keep the record of your consents for [5] years as evidence, then delete it."), and delete them once that period ends. That purge is the app's job, the only delete ever run on `oknod_proofs`: a scheduled job, agreed with the user, that deletes the rows (`subject_id`) of accounts deleted longer ago than the chosen period.
+
 ## 6. Client
 
 **React 19.** Edit the existing root (step 1) and wrap what is inside `<body>` with the provider. Keep everything else. It runs `init` once in the browser and mounts the banner, the preferences dialog and the reopen button after hydration:
@@ -291,7 +296,7 @@ Replace `x.y.z` with the installed version in both URLs.
 </script>
 ```
 
-`init` runs once per page: after editing `oknod.json`, reload the page (and restart the server). A footer "Cookie settings" link is optional, since the reopen button already exists: `onClick={() => oknod?.openPreferences()}` with `const oknod = useOknod()` from `@oknod/react`, or `oknod.openPreferences()`.
+`init` runs once per page: after editing `oknod.json`, reload the page (and restart the server). A footer "Cookie settings" link is optional, since the reopen button already exists (required without trackers, where there is no button): `onClick={() => oknod?.openPreferences()}` with `const oknod = useOknod()` from `@oknod/react`, or `oknod.openPreferences()`.
 
 **Gate every tracker** from step 3, by the way it loads:
 
@@ -345,7 +350,7 @@ In a static HTML page, paste the string that `gcmDefaultSnippet()` returns into 
 
 ## 7. Forms
 
-Skip this step if the project has no signup form or `oknod.json` has no `documents`.
+Skip this step if `oknod.json` has no `documents`. Without a signup form (OAuth only), do only "OAuth and existing accounts" below.
 
 In the existing signup `<form>`, above the submit button, add one field for the legal documents and, only if `newsletter` is declared, a separate optional one. Replace the form's own "I accept the terms" and newsletter checkboxes: do not keep both.
 
@@ -365,6 +370,59 @@ Without `@oknod/react`, write the elements (React 18 with TypeScript: declare th
 ```
 
 Each field adds a hidden `oknod_acceptance` input holding a token, empty while its box is unchecked. The form must be read as `FormData` (a `<form action>`, a server action, or `new FormData(form)`). If the submit handler sends JSON built from state (react-hook-form, controlled inputs), add `new FormData(event.currentTarget).getAll("oknod_acceptance")` to the payload and read that array on the server.
+
+**The project's own checkbox.** If the design system has its own checkbox component, or forbids native controls, use `usePolicyAcceptance` instead of `<PolicyAcceptance>`: same rules, no markup. `token` is `""` while the box is unchecked; `validate()` returns `false` and sets `invalid` when a required box is unchecked. Newsletter: a second hook with `{ documents: ["newsletter"], optional: true }`.
+
+```tsx
+"use client";
+import { usePolicyAcceptance } from "@oknod/react";
+import { Fragment } from "react";
+import { Checkbox } from "@/components/ui/checkbox"; // the project's own component
+
+export function SignupForm() {
+  const terms = usePolicyAcceptance({ documents: ["terms", "privacy"] });
+  return (
+    <form
+      method="post"
+      noValidate
+      onSubmit={(e) => {
+        if (!terms.validate()) e.preventDefault();
+      }}
+    >
+      {/* the existing fields */}
+      <label>
+        <Checkbox
+          checked={terms.checked}
+          onCheckedChange={(v) => terms.setChecked(v === true)}
+          aria-invalid={terms.invalid}
+        />
+        I accept the{" "}
+        {terms.docs.map((d, i) => (
+          <Fragment key={d.id}>
+            {i > 0 && " and "}
+            <a href={d.url}>{d.name}</a>
+          </Fragment>
+        ))}
+        .
+      </label>
+      {terms.invalid && <p role="alert">Check the box to continue.</p>}
+      <input type="hidden" name="oknod_acceptance" value={terms.token} />
+      <button type="submit">Sign up</button>
+    </form>
+  );
+}
+```
+
+With a JSON submit, send `terms.token` instead of the hidden input.
+
+**`noValidate` forms.** The browser then lets an unchecked required box through. With the hook, call `validate()` as above. With `<oknod-policy-acceptance>`, call `reportValidity()` on each field in the submit handler: it shows the inline error and focuses the box.
+
+```ts
+form.addEventListener("submit", (e) => {
+  const fields = form.querySelectorAll<HTMLElement & { reportValidity(): boolean }>("oknod-policy-acceptance");
+  if (![...fields].map((f) => f.reportValidity()).every(Boolean)) e.preventDefault();
+});
+```
 
 In the server code that creates the user, validate the tokens **before** creating the user (`checkAcceptance` stores nothing, and throws when a required document has no valid token, which also covers a form sent before the fields rendered), then record every token **after** the user exists:
 
@@ -394,8 +452,90 @@ for (const token of tokens) {
 
 - Pass `request` when the handler has one; a server action has none, so leave it out.
 - Do not swallow errors from `recordAcceptance`. `OknodVersionMismatch` (HTTP 409 on the route) means the token's document version differs from the server's: usually a tab opened before a version change, so show "The terms changed: reload the page and accept them again."; otherwise the browser and server configs differ, and both must import `lib/oknod-config.ts`. `checkAcceptance` throws the same error classes, so the account is never created without its proofs.
-- After a terms bump, existing users have no proof for the new version: `const last = await oknod.latest(user.id, "terms")` and re-prompt when `last?.documentVersion !== config.documents.terms.version` (or `last?.action !== "accept"`), then `recordAcceptance` the new token.
+- After a terms bump, existing users have no proof for the new version: the gate below asks them again.
 - The newsletter is never in the terms field, never implicit, never pre-checked, and the user is subscribed only when its proof exists.
+
+**Better Auth.** The user is created inside Better Auth's `/sign-up/email` endpoint, so the tokens travel in a request header (they are base64url, so a comma joins them safely), are checked in the `before` hook and recorded in the `after` hook, with the hook's headers for the user agent and IP hash. Errors carry a `code` that the client translates. In the existing `betterAuth({ … })` options:
+
+```ts
+import { OknodVersionMismatch } from "@oknod/server";
+import { betterAuth } from "better-auth";
+import { APIError } from "better-auth/api";
+import { getOknod } from "@/lib/oknod";
+
+const tokensOf = (headers?: Headers) =>
+  headers?.get("x-oknod-acceptance")?.split(",").filter(Boolean) ?? [];
+
+export const auth = betterAuth({
+  // …the existing options
+  databaseHooks: {
+    user: {
+      create: {
+        before: async (_user, ctx) => {
+          if (ctx?.path !== "/sign-up/email") return; // OAuth sign-ups go through the gate below
+          const oknod = await getOknod();
+          try {
+            oknod.checkAcceptance(tokensOf(ctx.headers), { require: ["terms", "privacy"] });
+          } catch (e) {
+            const changed = e instanceof OknodVersionMismatch;
+            throw new APIError("BAD_REQUEST", {
+              code: changed ? "TERMS_CHANGED" : "TERMS_REQUIRED",
+              message: changed ? "The terms changed: reload the page." : "Accept the terms to sign up.",
+            });
+          }
+        },
+        after: async (user, ctx) => {
+          const oknod = await getOknod();
+          for (const token of tokensOf(ctx?.headers))
+            await oknod.recordAcceptance({ subjectId: user.id, token, headers: ctx?.headers });
+        },
+      },
+    },
+  },
+});
+```
+
+```ts
+// the signup form's submit handler, with the tokens read as above
+const { error } = await authClient.signUp.email(
+  { email, password, name },
+  { headers: { "x-oknod-acceptance": tokens.join(",") } },
+);
+if (error?.code === "TERMS_REQUIRED" || error?.code === "TERMS_CHANGED") {
+  // show the project's translated message for error.code
+}
+```
+
+**OAuth and existing accounts.** A user created by an OAuth provider, created before oknod, or who accepted an older version has no valid proof. Render the gate where users are signed in (the authenticated layout, inside the provider): it asks the server `GET /api/oknod/pending`, shows nothing when every document is accepted or nobody is signed in, and otherwise opens a dialog that cannot be dismissed: accept (recorded through `POST /api/oknod/accept`) or sign out.
+
+```tsx
+import { AcceptanceGate } from "@oknod/react";
+
+<AcceptanceGate
+  require={["terms", "privacy"]}
+  onSignOut={() => authClient.signOut().then(() => location.assign("/"))} // the project's sign-out
+/>
+```
+
+Without React: `<oknod-acceptance-gate require="terms,privacy"></oknod-acceptance-gate>` and a `document.addEventListener("oknod-signout", …)` listener (`oknod-accepted` fires after a success). `require` takes legal documents only, never `newsletter`. For your own UI instead, call `await (await getOknod()).pendingAcceptance(userId, { require: ["terms", "privacy"] })` on the server: it returns the `{ documentId, version }` still to accept, then record with `<PolicyAcceptance>` and `recordAcceptance` as above.
+
+**Demo and seed accounts.** The gate also stops seeded users. Either do not render it for them (for example an `@example.com` email), or record their acceptance in the seed script, after creating each one. A proof states that a person accepted: do this for fake accounts only, never for real users.
+
+```ts
+import { encodeAcceptanceToken } from "@oknod/server";
+import { getOknod } from "@/lib/oknod";
+import { oknodConfig } from "@/lib/oknod-config";
+
+const docs = oknodConfig.documents ?? {};
+const token = encodeAcceptanceToken({
+  d: [
+    ["terms", docs.terms?.version ?? ""],
+    ["privacy", docs.privacy?.version ?? ""],
+  ],
+  m: "checkbox",
+});
+await (await getOknod()).recordAcceptance({ subjectId: String(user.id), token }); // per seeded user
+```
 
 Details: [Recording acceptance at signup](https://github.com/Joyboy-dy/oknod/blob/main/README.md#recording-acceptance-at-signup), [React signup](https://github.com/Joyboy-dy/oknod/blob/main/packages/react/README.md#signup-with-document-acceptance).
 
@@ -411,7 +551,8 @@ The integration is done when every check passes. Run them against the dev server
   curl -s -X POST http://localhost:3000/api/oknod/consent -H "content-type: application/json" -d '{"anonymousId":"agent-check","action":"reject_all","method":"api","choices":{},"policyVersion":"2026-12-01"}'
   ```
 
-- [ ] With a browser (yours, or ask the user), in a private window: the banner shows, with "Reject all" and "Accept all" side by side and alike.
+- [ ] With a browser (yours, or ask the user), in a private window: the banner shows, with "Reject all" and "Accept all" side by side and alike. Without trackers: no banner, and the footer link opens the "necessary cookies only" notice.
+- [ ] With documents: a signed-in user without proofs (a fresh OAuth account, or a new `version`) sees the gate; accepting adds `accept | checkbox | user` rows and the gate does not come back.
 - [ ] Before any click, `document.cookie` holds none of the services' cookies (`_ga`, `_fbp`, `_hj…`, `ph_…`), and the network panel shows no request to their domains.
 - [ ] After "Reject all": `document.cookie` contains `oknod=` and still no tracker cookie, `POST /api/oknod/consent` answered 201, and the newest row is `cookies | reject_all | banner | anonymous`. After reopening and accepting a category, its tracker loads.
 - [ ] Signup with the terms box checked and the newsletter box empty adds `terms` and `privacy` rows (`accept | checkbox | user`) and no `newsletter` row. Checking the newsletter box adds one. Submitting with the terms box empty shows the form error and creates no user.
@@ -434,7 +575,7 @@ The integration is done when every check passes. Run them against the dev server
 | 500 `internal` | The server log has an `[oknod]` line with the cause, usually a missing `oknod_proofs` table (run the migration) or a throwing `getSubject`. |
 | `[oknod] the signing key is missing…` on the first oknod request | `OKNOD_SIGNING_KEY` is not set where the running server reads its environment: redo step 4, then restart the server. |
 | Signup refused with "Accept the terms" although the box is checked | `checkAcceptance` threw `OknodBadRequest`: the form was sent before the fields rendered, a token is malformed, or `require` names a document the form does not offer. Read the `[oknod]` message in the error. |
-| No banner | The provider or `mountWidgets` is missing, or a consent cookie already exists: use a new private window. |
+| No banner | The provider or `mountWidgets` is missing, or a consent cookie already exists: use a new private window. Expected when `categories` is empty (no tracker). |
 
 ## 9. Never
 
@@ -446,4 +587,4 @@ The integration is done when every check passes. Run them against the dev server
 - Never commit, log or print `OKNOD_SIGNING_KEY`, and never replace a key that has signed proofs without keeping its public key in `previousPublicKeys`.
 - Never declare a tracker as `necessary` to skip the banner.
 - Never write a second config for the server or call `init` twice: `lib/oknod-config.ts` serves both sides.
-- Never update or delete rows in `oknod_proofs`: proofs are append-only.
+- Never update rows in `oknod_proofs`, and never delete them outside the retention purge agreed with the user (step 5): proofs are append-only.
