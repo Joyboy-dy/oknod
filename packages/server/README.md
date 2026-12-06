@@ -10,9 +10,13 @@ bun add @oknod/server
 
 ## Main exports
 
-- `createOknodServer({ config, storage, signingKey, getSubject, ... })` returns `{ handler, recordAcceptance, checkAcceptance, latest, verify, publicKeys }`.
+- `createOknodServer({ config, storage, signingKey, getSubject, ... })` returns `{ handler, recordAcceptance, checkAcceptance, latest, pendingAcceptance, verify, publicKeys }`.
+  - `recordAcceptance({ subjectId, token, request?, headers? })`: `headers` (a `Headers` or a plain object) gives the user agent and IP hash when there is no `Request`, e.g. in a Better Auth hook. `request` wins when both are given.
+  - `pendingAcceptance(subjectId, { require: ["terms", "privacy"] })` returns `{ documentId, version }[]`: required documents whose newest user proof is not an `accept` of the current version (none yet, withdrawn, or older version). For OAuth sign-ups, existing accounts and new versions.
+- Routes under `basePath`: `POST /consent`, `POST /identify`, `POST /accept`, `POST /withdraw`, `GET /pending?require=terms,privacy` (session required; `{ pending: [...] }`, 400 `unknown_document`), `GET /keys`, `GET /me/proofs`.
 - `generateKeyPair()`, `importSigningKey`, `keyIdOf`.
 - `encodeAcceptanceToken`, `verifyProof`, `canonicalJson`, `hashDocuments`, `memoryStorage`.
+- Types `RecordAcceptanceArgs`, `PendingDocument`, `Proof`, `OknodStorage`.
 - Error classes `OknodBadRequest`, `OknodVersionMismatch`, `OknodMethodNotAllowed`.
 - `@oknod/server/testing`: `runStorageContract` to test a custom `OknodStorage` (needs Bun: it imports `bun:test`).
 

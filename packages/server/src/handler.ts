@@ -27,13 +27,22 @@ export interface OknodServerOptions {
   rateLimit?: (req: Request) => Promise<boolean> | boolean;
   hashIp?: boolean;
 }
+export interface RecordAcceptanceArgs {
+  subjectId: string;
+  token: string;
+  /** Source of userAgent and ipHash. Wins over `headers` when both are given. */
+  request?: Request;
+  /** Used when there is no Request, e.g. in a Better Auth database hook. */
+  headers?: Headers | Record<string, string>;
+}
+export interface PendingDocument {
+  documentId: string;
+  /** Current version, the one to accept. */
+  version: string;
+}
 export interface OknodServer {
   handler(req: Request): Promise<Response>;
-  recordAcceptance(args: {
-    subjectId: string;
-    token: string;
-    request?: Request;
-  }): Promise<Proof[]>;
+  recordAcceptance(args: RecordAcceptanceArgs): Promise<Proof[]>;
   /**
    * Validate acceptance tokens exactly like `recordAcceptance`, without storing anything.
    * Throws `OknodBadRequest` when a document in `opts.require` is covered by no token.
@@ -46,6 +55,15 @@ export interface OknodServer {
    * `last?.action === "accept" && last.documentVersion === currentVersion`.
    */
   latest(subjectId: string, documentId: string): Promise<Proof | null>;
+  /**
+   * Documents of `opts.require` the user still has to accept: the newest user proof
+   * is missing, a `withdraw`, or for an older version. Throws `OknodBadRequest`
+   * on an unknown document id.
+   */
+  pendingAcceptance(
+    subjectId: string,
+    opts: { require: string[] },
+  ): Promise<PendingDocument[]>;
   verify(p: Proof): Promise<boolean>;
   publicKeys(): Record<string, string>;
 }
@@ -82,8 +100,8 @@ export async function createOknodServer(
       )
     : null;
 
-  async function ipHashOf(req?: Request): Promise<string | null> {
-    const first = req?.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
+  async function ipHashOf(h?: Headers): Promise<string | null> {
+    const first = h?.get("x-forwarded-for")?.split(",")[0]?.trim();
     const ip = hmacKey && first ? truncateIp(first) : null;
     return ip && hmacKey
       ? hex(
@@ -96,8 +114,9 @@ export async function createOknodServer(
       : null;
   }
 
+  // The only place userAgent and ipHash are read, from a Request's headers or from bare headers.
   async function store(
-    req: Request | undefined,
+    h: Headers | undefined,
     p: Pick<
       UnsignedProof,
       | "kind"
@@ -116,8 +135,8 @@ export async function createOknodServer(
       {
         ...p,
         id: uuidv7(),
-        userAgent: req?.headers.get("user-agent")?.slice(0, 256) ?? null,
-        ipHash: await ipHashOf(req),
+        userAgent: h?.get("user-agent")?.slice(0, 256) ?? null,
+        ipHash: await ipHashOf(h),
         createdAt: new Date().toISOString(),
       },
       key,
@@ -194,17 +213,14 @@ export async function createOknodServer(
       );
   }
 
-  async function recordAcceptance(a: {
-    subjectId: string;
-    token: string;
-    request?: Request;
-  }): Promise<Proof[]> {
+  async function recordAcceptance(a: RecordAcceptanceArgs): Promise<Proof[]> {
     const t = parseToken(a.token);
+    const h = a.request?.headers ?? (a.headers && new Headers(a.headers));
     // Append-only, no rollback: a storage failure part-way can leave earlier entries stored.
     const out: Proof[] = [];
     for (const [id, version] of t.d)
       out.push(
-        await store(a.request, {
+        await store(h, {
           kind: "document",
           subjectId: a.subjectId,
           subjectType: "user",
@@ -218,6 +234,38 @@ export async function createOknodServer(
         }),
       );
     return out;
+  }
+
+  const latest = async (subjectId: string, documentId: string) =>
+    (
+      await storage.list({
+        subjectId,
+        subjectType: "user",
+        documentId,
+        limit: 1,
+      })
+    )[0] ?? null;
+
+  async function pendingAcceptance(
+    subjectId: string,
+    opts: { require: string[] },
+  ): Promise<PendingDocument[]> {
+    const ids = [...new Set(opts.require)];
+    const unknown = ids.filter((id) => !Object.hasOwn(config.documents, id));
+    if (unknown.length)
+      throw new OknodBadRequest(
+        `[oknod] pendingAcceptance got unknown document ${unknown.map((id) => `"${id}"`).join(", ")}: list only ids declared in config.documents.`,
+      );
+    const out = await Promise.all(
+      ids.map(async (id) => {
+        const version = config.documents[id]?.version ?? "";
+        const last = await latest(subjectId, id);
+        return last?.action === "accept" && last.documentVersion === version
+          ? null
+          : { documentId: id, version };
+      }),
+    );
+    return out.filter((x) => x !== null);
   }
 
   // Non-numeric content-length -> 400. The body is read incrementally and
@@ -276,7 +324,7 @@ export async function createOknodServer(
     }
     if (policyVersion !== config.cookiePolicyVersion)
       return err(409, "version_mismatch");
-    const p = await store(req, {
+    const p = await store(req.headers, {
       kind: "cookies",
       subjectId: user || anonymousId,
       subjectType: user ? "user" : "anonymous",
@@ -302,7 +350,7 @@ export async function createOknodServer(
         if (!user) return err(401, "unauthenticated");
         const c = readConsent(req.headers.get("cookie"), config);
         if (!c) return err(400, "no_consent");
-        const p = await store(req, {
+        const p = await store(req.headers, {
           kind: "cookies",
           subjectId: user,
           subjectType: "user",
@@ -349,7 +397,7 @@ export async function createOknodServer(
           return err(400, "unknown_document");
         const doc = config.documents[id];
         if (doc?.type !== "marketing") return err(400, "not_withdrawable");
-        const p = await store(req, {
+        const p = await store(req.headers, {
           kind: "document",
           subjectId: user,
           subjectType: "user",
@@ -362,6 +410,25 @@ export async function createOknodServer(
           locale: null,
         });
         return json(201, { id: p.id });
+      },
+    ],
+    "/pending": [
+      "GET",
+      async (req, user) => {
+        if (!user) return err(401, "unauthenticated");
+        const ids = (new URL(req.url).searchParams.get("require") ?? "")
+          .split(",")
+          .map((x) => x.trim())
+          .filter(Boolean);
+        if (!ids.length) return err(400, "invalid_payload");
+        try {
+          return json(200, {
+            pending: await pendingAcceptance(user, { require: ids }),
+          });
+        } catch (e) {
+          if (e instanceof OknodBadRequest) return err(400, "unknown_document");
+          throw e;
+        }
       },
     ],
     "/keys": ["GET", async () => json(200, { keys: keys })],
@@ -418,15 +485,8 @@ export async function createOknodServer(
     },
     recordAcceptance,
     checkAcceptance,
-    latest: async (subjectId, documentId) =>
-      (
-        await storage.list({
-          subjectId,
-          subjectType: "user",
-          documentId,
-          limit: 1,
-        })
-      )[0] ?? null,
+    latest,
+    pendingAcceptance,
     verify: (p) => verifyProof(p, keys),
     publicKeys: () => ({ ...keys }),
   };

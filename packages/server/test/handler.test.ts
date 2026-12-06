@@ -566,3 +566,105 @@ test("acceptance: marketing cannot be bundled with another document", async () =
   });
   expect(alone.length).toBe(1);
 });
+
+test("pendingAcceptance: new user, accept, new version, withdraw", async () => {
+  const require = ["terms", "newsletter"];
+  const accept = (d: [string, string][]) =>
+    server.recordAcceptance({
+      subjectId: "u1",
+      token: encodeAcceptanceToken({ d, m: "checkbox" }),
+    });
+  expect(await server.pendingAcceptance("u1", { require })).toEqual([
+    { documentId: "terms", version: "3" },
+    { documentId: "newsletter", version: "1" },
+  ]);
+  // An anonymous proof under the same id does not count.
+  await post("/consent", { ...consent, anonymousId: "u1" });
+  await accept([["terms", "3"]]);
+  await accept([["newsletter", "1"]]);
+  expect(await server.pendingAcceptance("u1", { require })).toEqual([]);
+  expect(
+    await server.pendingAcceptance("u1", { require: ["terms", "terms"] }),
+  ).toEqual([]);
+  user = "u1";
+  await post("/withdraw", { documentId: "newsletter" });
+  expect(await server.pendingAcceptance("u1", { require })).toEqual([
+    { documentId: "newsletter", version: "1" },
+  ]);
+  server = await make({
+    config: {
+      ...config,
+      documents: { ...config.documents, terms: { version: "4", text: "v4" } },
+    },
+  });
+  expect(await server.pendingAcceptance("u1", { require })).toEqual([
+    { documentId: "terms", version: "4" },
+    { documentId: "newsletter", version: "1" },
+  ]);
+  await expect(
+    server.pendingAcceptance("u1", { require: ["terms", "ghost"] }),
+  ).rejects.toThrow(/^\[oknod\] .*"ghost".*: /);
+  await expect(
+    server.pendingAcceptance("u1", { require: ["ghost"] }),
+  ).rejects.toBeInstanceOf(OknodBadRequest);
+});
+
+test("pending route: 401, 400, 200", async () => {
+  expect((await get("/pending?require=terms")).status).toBe(401);
+  user = "u1";
+  const r1 = await get("/pending?require=terms,ghost");
+  expect(r1.status).toBe(400);
+  expect(await r1.json()).toEqual({ error: "unknown_document" });
+  expect((await get("/pending")).status).toBe(400);
+  expect((await get("/pending?require=")).status).toBe(400);
+  expect((await post("/pending", {})).status).toBe(405);
+  const r2 = await get("/pending?require=terms,%20newsletter");
+  expect(r2.status).toBe(200);
+  expect(await r2.json()).toEqual({
+    pending: [
+      { documentId: "terms", version: "3" },
+      { documentId: "newsletter", version: "1" },
+    ],
+  });
+  await server.recordAcceptance({
+    subjectId: "u1",
+    token: encodeAcceptanceToken({ d: [["terms", "3"]], m: "checkbox" }),
+  });
+  expect(await (await get("/pending?require=terms")).json()).toEqual({
+    pending: [],
+  });
+});
+
+test("recordAcceptance: headers fill userAgent and ipHash, request wins", async () => {
+  server = await make({ hashIp: true });
+  const token = encodeAcceptanceToken({ d: [["terms", "3"]], m: "checkbox" });
+  const ua = { "user-agent": "hook-ua", "x-forwarded-for": "203.0.113.5" };
+  const [fromObj] = await server.recordAcceptance({
+    subjectId: "u1",
+    token,
+    headers: ua,
+  });
+  const [fromHeaders] = await server.recordAcceptance({
+    subjectId: "u1",
+    token,
+    headers: new Headers(ua),
+  });
+  // Same reading as the handler: a Request with the same headers gives the same values.
+  await post("/consent", consent, ua);
+  const viaRequest = (await all("a1"))[0];
+  for (const p of [fromObj, fromHeaders]) {
+    expect(p?.userAgent).toBe("hook-ua");
+    expect(p?.ipHash).toMatch(/^[0-9a-f]{64}$/);
+    expect(p?.ipHash).toBe(viaRequest?.ipHash as string);
+    expect(await server.verify(p as never)).toBe(true);
+  }
+  const [both] = await server.recordAcceptance({
+    subjectId: "u1",
+    token,
+    request: new Request(B, { headers: { "user-agent": "req-ua" } }),
+    headers: ua,
+  });
+  expect(both).toMatchObject({ userAgent: "req-ua", ipHash: null });
+  const [none] = await server.recordAcceptance({ subjectId: "u1", token });
+  expect(none).toMatchObject({ userAgent: null, ipHash: null });
+});
