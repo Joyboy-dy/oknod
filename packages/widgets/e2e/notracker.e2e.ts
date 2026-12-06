@@ -67,10 +67,7 @@ try {
   await page.waitForSelector("oknod-preferences dialog[open]");
   const buttons = page.locator("oknod-preferences dialog button");
   assert.equal(await buttons.count(), 1, "a single button");
-  assert.equal(
-    (await buttons.first().textContent())?.trim(),
-    "Fermer sans enregistrer",
-  );
+  assert.equal((await buttons.first().textContent())?.trim(), "Fermer");
   assert.equal(
     await buttons
       .first()

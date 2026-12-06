@@ -9,6 +9,7 @@ import {
   release,
   safeUrl,
 } from "./dom.ts";
+import { defineGate } from "./gate.ts";
 import { ICONS } from "./icons.ts";
 import { definePolicy } from "./policy.ts";
 import { definePreferences } from "./preferences.ts";
@@ -162,6 +163,7 @@ export function defineWidgets(oknod: Oknod): void {
   definePreferences(oknod);
   defineTrigger(oknod);
   definePolicy(oknod);
+  defineGate(oknod);
   if (!customElements.get("oknod-banner"))
     customElements.define("oknod-banner", OknodBanner);
 }

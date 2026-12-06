@@ -39,6 +39,7 @@ ${R} .ok-btn{box-sizing:border-box;display:inline-flex;align-items:center;justif
 ${R} .ok-btn--primary{background:var(--ok-primary);border-color:var(--ok-primary);color:var(--ok-primary-fg)}
 ${R} .ok-btn--outline{background:transparent;border-color:var(--ok-border);color:var(--ok-fg)}
 ${R} .ok-btn--primary:hover,${R} .ok-btn--outline:hover{opacity:.9}
+${R} .ok-btn:disabled{opacity:.5;cursor:not-allowed}
 ${R} .ok-btn--link{height:auto;min-height:44px;padding:0 4px;border:0;background:none;color:var(--ok-muted);font-size:13px;text-decoration:underline;text-underline-offset:2px}
 ${R} .ok-icon-btn{box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;border:0;border-radius:var(--ok-radius);background:transparent;color:var(--ok-fg);cursor:pointer;transition:background-color .15s,transform .15s}
 ${R} .ok-icon-btn:hover{background:var(--ok-surface)}
@@ -83,6 +84,10 @@ ${R}.ok-policy a{color:inherit}
 ${R} .ok-policy-label{display:flex;align-items:flex-start;gap:10px;min-height:44px;padding:11px 0;box-sizing:border-box;font-size:inherit;line-height:inherit;color:inherit;cursor:pointer}
 ${R} .ok-policy-check{box-sizing:border-box;appearance:auto;flex:none;width:18px;height:18px;margin:2px 0 0;accent-color:var(--ok-primary);cursor:pointer}
 ${R} .ok-policy-text{font-size:inherit;line-height:inherit}
+${R} .ok-policy-err{margin:4px 0 0;font-size:13px;font-weight:500;color:var(--ok-fg)}
+${R} .ok-policy-err:empty{display:none}
+${R} .ok-gate-acts{justify-content:flex-end}
+${R} .ok-actions.ok-gate-acts .ok-btn{grid-column:auto}
 ${R} :focus-visible{outline:2px solid var(--ok-ring);outline-offset:2px}
 ${R}.ok-out{animation:oknod-out var(--ok-exit) both;pointer-events:none}
 ${R}.ok-out::backdrop{animation:oknod-out var(--ok-exit) both}

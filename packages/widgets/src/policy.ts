@@ -1,10 +1,77 @@
-import { encodeAcceptanceToken, type Oknod } from "@oknod/core";
+import {
+  encodeAcceptanceToken,
+  type NormalizedConfig,
+  type Oknod,
+} from "@oknod/core";
 import { esc, live, safeUrl } from "./dom.ts";
 import { t } from "./texts.ts";
 import { applyTheme, resolveTheme } from "./theme.ts";
 
 let bound: Oknod | undefined;
+let uid = 0;
 const Base = (globalThis.HTMLElement ?? class {}) as typeof HTMLElement;
+
+export interface PolicyDoc {
+  id: string;
+  name: string;
+  url?: string;
+}
+
+/**
+ * The acceptance rules shared by `<oknod-policy-acceptance>`, the gate and `usePolicyAcceptance`:
+ * the documents with their token, or the problem to log after `[oknod] `.
+ */
+export function policyDocs(
+  c: NormalizedConfig,
+  ids: string[],
+  implicit: boolean,
+  optional: boolean,
+): { docs: PolicyDoc[]; token: string } | string {
+  const unique = [...new Set(ids.map((s) => s.trim()).filter(Boolean))];
+  if (!unique.length)
+    return 'documents is empty on <oknod-policy-acceptance>: list document ids declared in config.documents, e.g. documents="terms,privacy".';
+  for (const id of unique)
+    if (!Object.hasOwn(c.documents, id))
+      return `${id} is not declared in config.documents: add it to init({ documents }) or fix the documents attribute.`;
+  const marketing = unique.filter(
+    (id) => c.documents[id]?.type === "marketing",
+  );
+  if (marketing.length && implicit)
+    return `${marketing[0]} is a marketing document and cannot use mode="implicit": use mode="checkbox" in its own <oknod-policy-acceptance optional>.`;
+  if (marketing.length && !optional)
+    return `${marketing[0]} is a marketing document and must be refusable: add the optional attribute.`;
+  if (marketing.length && marketing.length < unique.length)
+    return `documents mixes marketing (${marketing[0]}) with other types: put each marketing document in its own <oknod-policy-acceptance optional>.`;
+  return {
+    docs: unique.map((id) => {
+      const url = safeUrl(c.documents[id]?.url);
+      return { id, name: c.texts[`doc:${id}`] ?? id, ...(url ? { url } : {}) };
+    }),
+    token: encodeAcceptanceToken({
+      d: unique.map((id) => [id, c.documents[id]?.version as string]),
+      m: implicit ? "implicit_continue" : "checkbox",
+      l: c.locale,
+    }),
+  };
+}
+
+/** `key` ("J'accepte les {docs}.") with the documents as escaped links, joined with "et" / "and". */
+export function docsText(
+  c: NormalizedConfig,
+  docs: PolicyDoc[],
+  key: "acceptDocs" | "implicitPrefix",
+): string {
+  const names = docs.map((d) =>
+    d.url
+      ? `<a href="${esc(d.url)}" target="_blank" rel="noopener noreferrer">${esc(d.name)}</a>`
+      : esc(d.name),
+  );
+  const list =
+    names.length > 1
+      ? `${names.slice(0, -1).join(", ")} ${esc(t(c, "and"))} ${names.at(-1)}`
+      : (names[0] as string);
+  return esc(t(c, key, { docs: "\u0001" })).replace("\u0001", () => list);
+}
 
 class OknodPolicy extends Base {
   static observedAttributes = ["documents", "mode", "optional"];
@@ -14,7 +81,10 @@ class OknodPolicy extends Base {
 
   constructor() {
     super();
-    this.addEventListener("change", () => this.#sync());
+    this.addEventListener("change", () => {
+      this.#sync();
+      if (this.#box?.checked) this.#error(false);
+    });
   }
 
   connectedCallback() {
@@ -32,6 +102,42 @@ class OknodPolicy extends Base {
 
   attributeChangedCallback() {
     if (this.isConnected) this.#render();
+  }
+
+  /** False while a required checkbox is unchecked. Shows nothing: see reportValidity(). */
+  checkValidity(): boolean {
+    const box = this.#box;
+    return !box?.required || box.checked;
+  }
+
+  /** Like checkValidity(), and when invalid shows the inline message and focuses the checkbox (for noValidate forms). */
+  reportValidity(): boolean {
+    const ok = this.checkValidity();
+    if (!ok) {
+      this.#error(true);
+      this.#box?.focus();
+    }
+    return ok;
+  }
+
+  #error(on: boolean) {
+    const box = this.#box;
+    const old = this.querySelector(".ok-policy-err");
+    if (!box || on === !!old) return;
+    if (!on) {
+      old?.remove();
+      box.removeAttribute("aria-invalid");
+      box.removeAttribute("aria-describedby");
+      return;
+    }
+    const p = document.createElement("p");
+    p.id = `ok-e${++uid}`;
+    p.className = "ok-policy-err";
+    p.setAttribute("role", "alert");
+    p.textContent = t((live(bound) as Oknod).config, "acceptRequired");
+    box.closest("label")?.after(p);
+    box.setAttribute("aria-invalid", "true");
+    box.setAttribute("aria-describedby", p.id);
   }
 
   get #box() {
@@ -80,72 +186,29 @@ class OknodPolicy extends Base {
     if (!o) return;
     const c = o.config;
     const implicit = this.getAttribute("mode") === "implicit";
-    const ids = (this.getAttribute("documents") ?? "")
-      .split(",")
-      .map((s) => s.trim())
-      .filter(Boolean);
-    const unique = [...new Set(ids)];
-    const fail = (msg: string) => console.error(`[oknod] ${msg}`);
-    if (!unique.length)
-      return fail(
-        'documents is empty on <oknod-policy-acceptance>: list document ids declared in config.documents, e.g. documents="terms,privacy".',
-      );
-    const docs = [];
-    for (const id of unique) {
-      if (!Object.hasOwn(c.documents, id))
-        return fail(
-          `${id} is not declared in config.documents: add it to init({ documents }) or fix the documents attribute.`,
-        );
-      docs.push({ id, ...(c.documents[id] as (typeof c.documents)[string]) });
-    }
-    const marketing = docs.filter((d) => d.type === "marketing");
-    if (marketing.length && implicit)
-      return fail(
-        `${marketing[0]?.id} is a marketing document and cannot use mode="implicit": use mode="checkbox" in its own <oknod-policy-acceptance optional>.`,
-      );
-    if (marketing.length && !this.hasAttribute("optional"))
-      return fail(
-        `${marketing[0]?.id} is a marketing document and must be refusable: add the optional attribute.`,
-      );
-    if (marketing.length && marketing.length < docs.length)
-      return fail(
-        `documents mixes marketing (${marketing[0]?.id}) with other types: put each marketing document in its own <oknod-policy-acceptance optional>.`,
-      );
-
-    const names = docs.map((d) => {
-      const name = esc(c.texts[`doc:${d.id}`] ?? d.id);
-      const url = safeUrl(d.url);
-      return url
-        ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${name}</a>`
-        : name;
-    });
-    const list =
-      names.length > 1
-        ? `${names.slice(0, -1).join(", ")} ${esc(t(c, "and"))} ${names.at(-1)}`
-        : (names[0] as string);
-    const text = (key: "acceptDocs" | "implicitPrefix") =>
-      esc(t(c, key, { docs: "\u0001" })).replace("\u0001", () => list);
-
-    const key = unique.join(",");
+    const optional = this.hasAttribute("optional");
+    const r = policyDocs(
+      c,
+      (this.getAttribute("documents") ?? "").split(","),
+      implicit,
+      optional,
+    );
+    if (typeof r === "string") return console.error(`[oknod] ${r}`);
+    const key = r.docs.map((d) => d.id).join(",");
     const keep = key === this.#key && wasChecked;
     this.#key = key;
-    this.#token = encodeAcceptanceToken({
-      d: docs.map((d) => [d.id, d.version]),
-      m: implicit ? "implicit_continue" : "checkbox",
-      l: c.locale,
-    });
-    const optional = this.hasAttribute("optional");
+    this.#token = r.token;
     // "(optional)" goes before the final punctuation: "I accept the newsletter (optional)."
     const label = optional
-      ? text("acceptDocs").replace(
+      ? docsText(c, r.docs, "acceptDocs").replace(
           /[.!?…]?$/,
           (end) => ` ${esc(t(c, "optional"))}${end}`,
         )
-      : text("acceptDocs");
+      : docsText(c, r.docs, "acceptDocs");
     const hidden = `<input type="hidden" name="oknod_acceptance" value="${implicit ? this.#token : ""}">`;
     this.innerHTML = `<div class="ok-root ok-policy">${
       implicit
-        ? `<p class="ok-policy-text">${text("implicitPrefix")}</p>`
+        ? `<p class="ok-policy-text">${docsText(c, r.docs, "implicitPrefix")}</p>`
         : `<label class="ok-policy-label"><input type="checkbox" class="ok-policy-check"${optional ? "" : " required"}${keep ? " checked" : ""}><span>${label}</span></label>`
     }${hidden}</div>`;
     applyTheme(this.querySelector(".ok-root") as HTMLElement, resolveTheme());

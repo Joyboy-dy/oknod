@@ -337,7 +337,7 @@ test("no optional category: no banner, no trigger, necessary-only preferences, n
   o.openPreferences();
   const buttons = Array.from(prefs.querySelectorAll("button"));
   expect(buttons.map((b) => [b.textContent, b.className])).toEqual([
-    ["Fermer sans enregistrer", "ok-btn ok-btn--primary ok-save"],
+    ["Fermer", "ok-btn ok-btn--primary ok-save"],
   ]);
   expect(document.activeElement).toBe(buttons[0] as Element);
   expect(prefs.textContent).toContain(

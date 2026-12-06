@@ -43,7 +43,9 @@ export type TextKey =
   | "gateTitle"
   | "gateBody"
   | "gateAccept"
-  | "signOut";
+  | "signOut"
+  | "gateError"
+  | "done";
 
 export const TEXTS: Record<"fr" | "en", Record<TextKey, string>> = {
   fr: {
@@ -98,6 +100,8 @@ export const TEXTS: Record<"fr" | "en", Record<TextKey, string>> = {
       "Pour continuer à utiliser l'application, vous devez accepter les documents ci-dessous.",
     gateAccept: "Accepter",
     signOut: "Se déconnecter",
+    gateError: "L'enregistrement a échoué. Rechargez la page et réessayez.",
+    done: "Fermer",
   },
   en: {
     title: "Your cookie choices",
@@ -148,6 +152,8 @@ export const TEXTS: Record<"fr" | "en", Record<TextKey, string>> = {
     gateBody: "To keep using the app, you need to accept the documents below.",
     gateAccept: "Accept",
     signOut: "Sign out",
+    gateError: "Saving failed. Reload the page and try again.",
+    done: "Close",
   },
 };
 
@@ -203,6 +209,8 @@ export const TEXTS_FR_INFORMAL: Record<TextKey, string> = {
     "Pour continuer à utiliser l'application, tu dois accepter les documents ci-dessous.",
   gateAccept: "Accepter",
   signOut: "Se déconnecter",
+  gateError: "L'enregistrement a échoué. Recharge la page et réessaie.",
+  done: "Fermer",
 };
 
 export function t(

@@ -105,7 +105,7 @@ class OknodPreferences extends Base {
     this.innerHTML = `<dialog class="ok-root ok-dialog ok-dialog--p" aria-labelledby="${id}">
 <div class="ok-prefs-head"><h2 id="${id}">${x("prefsTitle")}</h2>${opt ? `<button type="button" class="ok-icon-btn" data-act="close" aria-label="${x("close")}">${ICONS.close}</button>` : ""}</div>
 <div class="ok-prefs-body">${opt ? "" : `<p>${x("onlyNecessary")}</p>`}${rows}</div>
-<div class="ok-prefs-foot">${opt ? `${btn("reject", "ok-btn--outline", "rejectAll")}${btn("accept", "ok-btn--outline", "acceptAll")}${btn("save", "ok-btn--primary ok-save", "save")}` : btn("close", "ok-btn--primary ok-save", "close")}</div></dialog>`;
+<div class="ok-prefs-foot">${opt ? `${btn("reject", "ok-btn--outline", "rejectAll")}${btn("accept", "ok-btn--outline", "acceptAll")}${btn("save", "ok-btn--primary ok-save", "save")}` : btn("close", "ok-btn--primary ok-save", "done")}</div></dialog>`;
     const d = this.firstElementChild as HTMLDialogElement;
     applyTheme(d, resolveTheme());
     const a = document.activeElement as HTMLElement | null;

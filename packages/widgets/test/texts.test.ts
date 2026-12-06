@@ -16,7 +16,7 @@ const tables = { ...TEXTS, frInformal: TEXTS_FR_INFORMAL };
 
 test("fr, fr informal and en define the same keys, all non-empty", () => {
   const fr = Object.keys(TEXTS.fr).sort();
-  expect(fr.length).toBe(43);
+  expect(fr.length).toBe(45);
   expect(fr).not.toContain("readDocs");
   expect(fr).not.toContain("required");
   for (const k of [
@@ -26,6 +26,8 @@ test("fr, fr informal and en define the same keys, all non-empty", () => {
     "gateBody",
     "gateAccept",
     "signOut",
+    "gateError",
+    "done",
   ])
     expect(fr).toContain(k);
   for (const [l, table] of Object.entries(tables)) {
@@ -150,6 +152,8 @@ test("fr table is pinned to the brief", () => {
       "Pour continuer à utiliser l'application, vous devez accepter les documents ci-dessous.",
     gateAccept: "Accepter",
     signOut: "Se déconnecter",
+    gateError: "L'enregistrement a échoué. Rechargez la page et réessayez.",
+    done: "Fermer",
   });
 });
 
@@ -206,7 +210,14 @@ test("fr informal table is pinned", () => {
       "Pour continuer à utiliser l'application, tu dois accepter les documents ci-dessous.",
     gateAccept: "Accepter",
     signOut: "Se déconnecter",
+    gateError: "L'enregistrement a échoué. Recharge la page et réessaie.",
+    done: "Fermer",
   });
+});
+
+test("en close and done", () => {
+  expect(TEXTS.en.done).toBe("Close");
+  expect(TEXTS.en.close).toBe("Close without saving");
 });
 
 test("retention months follow consentMaxAgeDays, singular and plural", () => {

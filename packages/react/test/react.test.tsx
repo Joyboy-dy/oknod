@@ -9,12 +9,14 @@ import { renderToString } from "react-dom/server";
 mock.module("@oknod/widgets", () => require("../../widgets/src/index.ts"));
 const { defineWidgets } = await import("@oknod/widgets");
 const {
+  AcceptanceGate,
   ConsentGate,
   CookieBanner,
   OknodProvider,
   PolicyAcceptance,
   useConsent,
   useOknod,
+  usePolicyAcceptance,
 } = await import("../src/index.tsx");
 
 (
@@ -272,4 +274,128 @@ test("widgets={false} still injects the styles; remount does not warn", async ()
   );
   expect(warn).not.toHaveBeenCalled();
   warn.mockRestore();
+});
+
+let h!: ReturnType<typeof usePolicyAcceptance>;
+const Field = (p: { documents: string[]; optional?: boolean }) => {
+  h = usePolicyAcceptance(p);
+  return null;
+};
+const decodeToken = (s: string) =>
+  JSON.parse(Buffer.from(s, "base64url").toString("utf8"));
+
+test("usePolicyAcceptance: headless state, token only when checked, validate sets invalid", async () => {
+  await render(
+    <OknodProvider config={cfg} widgets={false}>
+      <Field documents={["terms", "privacy"]} />
+    </OknodProvider>,
+  );
+  expect(h.docs).toEqual([
+    { id: "terms", name: "terms", url: "/t" },
+    { id: "privacy", name: "privacy", url: "/p" },
+  ]);
+  expect(h.checked).toBe(false);
+  expect(h.token).toBe("");
+  let ok = true;
+  await act(async () => {
+    ok = h.validate();
+  });
+  expect(ok).toBe(false);
+  expect(h.invalid).toBe(true);
+  await act(async () => h.setChecked(true));
+  expect(h.invalid).toBe(false);
+  expect(decodeToken(h.token)).toEqual({
+    d: [
+      ["terms", "1"],
+      ["privacy", "1"],
+    ],
+    m: "checkbox",
+    l: "fr",
+  });
+  await act(async () => {
+    ok = h.validate();
+  });
+  expect(ok).toBe(true);
+  await act(async () => h.setChecked(false));
+  expect(h.token).toBe("");
+});
+
+test("usePolicyAcceptance enforces the element's rules: marketing must be optional, unknown ids refused", async () => {
+  const err = spyOn(console, "error").mockImplementation(() => {});
+  const mcfg = {
+    ...cfg,
+    documents: {
+      ...cfg.documents,
+      news: { version: "1", type: "marketing" as const },
+    },
+  };
+  for (const [documents, optional] of [
+    [["news"], false],
+    [["nope"], false],
+    [["terms", "news"], true],
+  ] as const) {
+    err.mockClear();
+    await render(
+      <OknodProvider config={mcfg} widgets={false}>
+        <Field documents={[...documents]} optional={optional} />
+      </OknodProvider>,
+    );
+    expect(h.docs).toEqual([]);
+    expect(h.token).toBe("");
+    expect(String(err.mock.calls[0]?.[0])).toStartWith("[oknod] ");
+    await render(null);
+    reset();
+  }
+  // a refusable marketing box is valid unchecked and has no token
+  await render(
+    <OknodProvider config={mcfg} widgets={false}>
+      <Field documents={["news"]} optional />
+    </OknodProvider>,
+  );
+  let ok = false;
+  await act(async () => {
+    ok = h.validate();
+  });
+  expect(ok).toBe(true);
+  expect(h.token).toBe("");
+  err.mockRestore();
+});
+
+test("AcceptanceGate: nothing on the server; on the client wires oknod-signout and oknod-accepted", async () => {
+  expect(
+    renderToString(<AcceptanceGate require={["terms"]} onSignOut={() => {}} />),
+  ).not.toContain("oknod-");
+  fetchMock.mockImplementation(async (url: string) =>
+    String(url).includes("/pending")
+      ? Response.json({ pending: [{ documentId: "terms", version: "1" }] })
+      : new Response("{}", { status: 201 }),
+  );
+  const out = mock(() => {});
+  const accepted = mock(() => {});
+  await render(
+    <OknodProvider config={cfg} widgets={false}>
+      <AcceptanceGate
+        require={["terms", "privacy"]}
+        onSignOut={out}
+        onAccepted={accepted}
+      />
+    </OknodProvider>,
+  );
+  await act(async () => {
+    await new Promise((r) => setTimeout(r, 10));
+  });
+  const el = host.querySelector("oknod-acceptance-gate") as HTMLElement;
+  expect(el.getAttribute("require")).toBe("terms,privacy");
+  expect(el.querySelector("dialog")?.open).toBe(true);
+  (el.querySelector("[data-act=signout]") as HTMLElement).click();
+  expect(out).toHaveBeenCalledTimes(1);
+  const box = el.querySelector("input") as HTMLInputElement;
+  box.checked = true;
+  box.dispatchEvent(new Event("change", { bubbles: true }));
+  await act(async () => {
+    (el.querySelector("[data-act=accept]") as HTMLElement).click();
+    await new Promise((r) => setTimeout(r, 10));
+  });
+  expect(accepted).toHaveBeenCalledTimes(1);
+  expect(el.querySelector("dialog")).toBeNull();
 });

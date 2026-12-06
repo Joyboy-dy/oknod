@@ -63,6 +63,10 @@ const oknod = await createOknodServer({
   config,
   storage,
   signingKey: privateKeyPkcs8,
+  // "Simulate a signed-in user": the session is just a demo_user cookie.
+  getSubject: (req) =>
+    /(?:^|;\s*)demo_user=([\w-]+)/.exec(req.headers.get("cookie") ?? "")?.[1] ??
+    null,
 });
 
 const page = (q: URLSearchParams) => {
@@ -124,6 +128,8 @@ pre{margin:0;max-height:320px;overflow:auto;font-size:12px;background:var(--d-pa
     <label>Couleur principale de l'app<select id="accent">${opt("accent", "", "Par défaut", accent)}${opt("accent", "#2563eb", "Bleu", accent)}${opt("accent", "#0f766e", "Vert", accent)}${opt("accent", "#c2410c", "Orange", accent)}</select></label>
     <label>Rayon des coins<select id="radius">${opt("radius", "", "Par défaut (10 px)", radius)}${opt("radius", "0", "0 px", radius)}${opt("radius", "18", "18 px", radius)}</select></label>
     <button class="act" id="reset" type="button">Effacer mon choix et recommencer</button>
+    <button class="act" id="gate" type="button">Simuler un utilisateur connecté sans preuve</button>
+    <p id="gate-result" style="margin:0;color:var(--d-muted)"></p>
     <h2>Preuves enregistrées</h2>
     <pre id="proofs">Aucune pour l'instant.</pre>
   </aside>
@@ -146,6 +152,21 @@ document.getElementById("reset").onclick = () => {
   document.cookie = "oknod=; Max-Age=0; Path=/";
   location.reload();
 };
+// A fresh "signed-in" user has no proof yet: the gate asks for terms and privacy.
+document.getElementById("gate").onclick = () => {
+  document.cookie = "demo_user=gate-" + Date.now() + "; Path=/";
+  document.querySelector("oknod-acceptance-gate")?.remove();
+  document.body.appendChild(document.createElement("oknod-acceptance-gate")).setAttribute("require", "terms,privacy");
+};
+const gateDone = (msg) => {
+  document.cookie = "demo_user=; Max-Age=0; Path=/";
+  document.getElementById("gate-result").textContent = msg;
+};
+document.addEventListener("oknod-signout", () => {
+  document.querySelector("oknod-acceptance-gate")?.remove();
+  gateDone("Déconnecté (événement oknod-signout).");
+});
+document.addEventListener("oknod-accepted", () => gateDone("Acceptation enregistrée (événement oknod-accepted)."));
 document.getElementById("signup").onsubmit = async (e) => {
   e.preventDefault();
   const tokens = new FormData(e.target).getAll("oknod_acceptance").filter(Boolean);

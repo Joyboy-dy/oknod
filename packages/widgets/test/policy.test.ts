@@ -226,3 +226,46 @@ test("a disabled foreign oknod_acceptance input cannot shift the tokens", () => 
   expect(t.length).toBe(1);
   expect(decode(t[0] as string).d).toEqual([["privacy", "2"]]);
 });
+
+test("checkValidity / reportValidity: inline accessible error, cleared on check", () => {
+  const f = form(
+    `<oknod-policy-acceptance documents="terms"></oknod-policy-acceptance><oknod-policy-acceptance documents="newsletter" optional></oknod-policy-acceptance>`,
+  );
+  f.noValidate = true;
+  type V = HTMLElement & {
+    checkValidity(): boolean;
+    reportValidity(): boolean;
+  };
+  const [req, opt] = Array.from(
+    f.querySelectorAll("oknod-policy-acceptance"),
+  ) as V[];
+  const errOf = (el: Element) => el.querySelector(".ok-policy-err");
+  expect(opt?.checkValidity()).toBe(true);
+  expect(opt?.reportValidity()).toBe(true);
+  expect(req?.checkValidity()).toBe(false);
+  // checkValidity shows nothing
+  expect(errOf(req as V)).toBeNull();
+  expect(req?.reportValidity()).toBe(false);
+  const e = errOf(req as V) as HTMLElement;
+  expect(e.textContent).toBe("Cochez la case pour continuer.");
+  expect(e.getAttribute("role")).toBe("alert");
+  expect(box(f).getAttribute("aria-invalid")).toBe("true");
+  expect(box(f).getAttribute("aria-describedby")).toBe(e.id);
+  expect(document.activeElement).toBe(box(f));
+  // a second report does not stack messages
+  req?.reportValidity();
+  expect(req?.querySelectorAll(".ok-policy-err").length).toBe(1);
+  check(box(f));
+  expect(errOf(req as V)).toBeNull();
+  expect(box(f).hasAttribute("aria-invalid")).toBe(false);
+  expect(box(f).hasAttribute("aria-describedby")).toBe(false);
+  expect(req?.checkValidity()).toBe(true);
+  expect(req?.reportValidity()).toBe(true);
+  // implicit mode is always valid
+  const g = form(
+    `<oknod-policy-acceptance documents="terms" mode="implicit"></oknod-policy-acceptance>`,
+  );
+  expect(
+    (g.querySelector("oknod-policy-acceptance") as V).reportValidity(),
+  ).toBe(true);
+});
