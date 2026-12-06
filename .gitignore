@@ -5,3 +5,4 @@ dist
 .superpowers/
 packages/core/llms.txt
 packages/core/integrate.md
+.release/
